@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+yfinance
+feedparser
+httpx
+anthropic
+python-dotenv
+pytest

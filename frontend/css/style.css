@@ -1,0 +1,56 @@
+/* Neutral, flat, modern. No gradients, glow or decorative animation.
+   Light is the default; dark via prefers-color-scheme or data-theme on <html>. */
+
+:root {
+  --bg: #f6f6f5;
+  --panel: #ffffff;
+  --border: #e3e3e0;
+  --text: #1c1c1b;
+  --muted: #6b6b68;
+  --accent: #2f6fb3;   /* the single restrained accent */
+  --up: #1f8a4c;       /* green/red only for price direction */
+  --down: #c2412d;
+  --font-text: "Inter", system-ui, sans-serif;
+  --font-num: "JetBrains Mono", ui-monospace, monospace;
+  --radius: 6px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121212;
+    --panel: #1a1a1a;
+    --border: #2a2a2a;
+    --text: #e8e8e6;
+    --muted: #9a9a96;
+    --accent: #5b9bd5;
+    --up: #3fb873;
+    --down: #e0644f;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #121212;
+  --panel: #1a1a1a;
+  --border: #2a2a2a;
+  --text: #e8e8e6;
+  --muted: #9a9a96;
+  --accent: #5b9bd5;
+  --up: #3fb873;
+  --down: #e0644f;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-text);
+  font-size: 14px;
+}
+
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.up { color: var(--up); }
+.down { color: var(--down); }
+
+/* TODO Phase 1: topbar, layout grid (watchlist | chart | side), panels, tabs. */

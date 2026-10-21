@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bloomberg Alike</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <strong class="brand">Bloomberg Alike</strong>
+    <input id="search" type="search" placeholder="Search ticker (AAPL, EURUSD=X, BTC-USD)" autocomplete="off">
+    <div class="topbar-actions">
+      <!-- TODO: theme toggle, font picker -->
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="panel" id="watchlist">
+      <h2>Watchlist</h2>
+      <!-- TODO Phase 1 -->
+    </aside>
+
+    <section class="panel" id="chart-panel">
+      <div id="quote-header"><!-- TODO Phase 1: symbol, price, change --></div>
+      <div id="ranges"><!-- TODO Phase 1: 1D 5D 1M 6M 1Y 5Y --></div>
+      <div id="chart"></div>
+    </section>
+
+    <aside class="panel" id="side">
+      <nav class="tabs">
+        <button data-tab="news" class="active">News</button>
+        <button data-tab="calendar">Calendar</button>
+        <button data-tab="macro">Macro</button>
+        <button data-tab="fundamentals">Fundamentals</button>
+        <button data-tab="research">Research</button>
+      </nav>
+      <div class="tab-body" id="tab-body"><!-- TODO Phases 2-4 --></div>
+    </aside>
+  </main>
+
+  <!-- TradingView Lightweight Charts (Apache-2.0), pinned version -->
+  <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/chart.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
