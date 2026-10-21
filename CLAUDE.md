@@ -46,4 +46,4 @@ being able to pick fonts.
 - `git`/`gh` are not on the PowerShell PATH; use the Bash tool. `gh` is at `"/c/Program Files/GitHub CLI/gh.exe"`
   (authenticated as `and43g8l`).
 - The folder is OneDrive-synced, so lock/file-in-use errors are likely sync-related.
-- Not a git repo yet. Offer `git init` + a private GitHub repo after Phase 1, then commit after each phase.
+- Remote: private GitHub repo https://github.com/and43g8l/bloomberg-alike (`origin`), branch `main`. The user wants every change versioned: after completing a change, offer to commit and push.
