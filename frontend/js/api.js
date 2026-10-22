@@ -20,7 +20,10 @@ var Api = (function () {
     history: (symbol, range) => get("/api/history/" + enc(symbol) + "?range=" + enc(range)),
     search: (q) => get("/api/search?q=" + enc(q)),
     snapshot: () => get("/api/snapshot"),
-    // TODO Phase 2: news(symbol?), calendar(filters), macro(seriesId)
+    news: (symbol) => get(symbol ? "/api/news/" + enc(symbol) : "/api/news"),
+    calendar: () => get("/api/calendar"),
+    macroList: () => get("/api/macro"),
+    macro: (seriesId) => get("/api/macro/" + enc(seriesId)),
     // TODO Phase 3: fundamentals(symbol), filings(symbol)
     // TODO Phase 4: researchNews(articles), researchFiling(symbol, url)
   };

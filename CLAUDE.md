@@ -6,8 +6,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Bloomberg-style market terminal. The full build plan is in `docs/PLAN.md`. **Phase 1 (markets core) is done**:
 `cache.py`, `sources/market.py`, the `/api/quote|quotes|history|search|snapshot` routes, and the search, watchlist,
-quote header, chart and market strip in the frontend. The other source modules are still stubs.
-**Next step: Phase 2 (news, calendar, macro).** Build phases in order and finish one before starting the next.
+quote header, chart and market strip in the frontend. **Phase 2 (news, calendar, macro) is done**: `news.py`,
+`calendar.py`, `macro.py`, the `/api/news[/{symbol}]`, `/api/calendar` and `/api/macro[/{id}]` routes, and the
+News, Calendar and Macro side tabs (`js/sparkline.js` draws the macro charts). `edgar.py` and `ai.py` are still stubs.
+**Next step: Phase 3 (fundamentals from EDGAR).** Build phases in order and finish one before starting the next.
 
 ## Stack and commands
 
@@ -33,6 +35,13 @@ quote header, chart and market strip in the frontend. The other source modules a
 - Use free, trustworthy sources only. Show the source name and link on every news item and AI note.
 - Forex Factory: use the public JSON calendar feed only. Never scrape forexfactory.com.
 - SEC EDGAR: always send `SEC_USER_AGENT`; stay under 10 requests/second.
+- News: RSS from CNBC, MarketWatch, the Fed and the ECB (Reuters has no public RSS). A failed feed is skipped,
+  not fatal. Ticker news uses `yf.Search(...).news` because `Ticker.news` is empty in yfinance 1.7.
+- The Forex Factory feed has no `actual` values (forecast and previous only). `calendar.py` keeps the last good
+  copy to fall back on when the rate-limited feed fails.
+- FRED needs `FRED_API_KEY`; without it `/api/macro` reports `configured: false` and the tab shows setup steps.
+  The keyless `fredgraph.csv` endpoint is blocked for non-browser clients, so don't use it as a fallback.
+  Series use FRED `units` transforms (pc1/pca) so every default series is a percentage.
 - yfinance is unofficial and delayed: cache it and handle failures gracefully. `market.py` raises
   `SymbolNotFound` (mapped to 404) and `MarketDataError` (502). Quotes come from one batched `yf.download` of
   5 daily bars; intraday chart times are shifted to the exchange's local clock.

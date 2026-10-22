@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend.sources import market
+from backend.sources import calendar, macro, market, news
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 
@@ -33,6 +33,18 @@ def symbol_not_found(request: Request, exc: market.SymbolNotFound) -> JSONRespon
 @app.exception_handler(market.MarketDataError)
 def market_data_error(request: Request, exc: market.MarketDataError) -> JSONResponse:
     return JSONResponse(status_code=502, content={"detail": str(exc)})
+
+
+@app.exception_handler(news.NewsError)
+@app.exception_handler(calendar.CalendarError)
+@app.exception_handler(macro.MacroError)
+def upstream_error(request: Request, exc: Exception) -> JSONResponse:
+    return JSONResponse(status_code=502, content={"detail": str(exc)})
+
+
+@app.exception_handler(macro.MacroUnavailable)
+def macro_unavailable(request: Request, exc: macro.MacroUnavailable) -> JSONResponse:
+    return JSONResponse(status_code=503, content={"detail": str(exc)})
 
 
 @app.get("/api/health")
@@ -68,7 +80,35 @@ def snapshot() -> list[dict]:
     return market.get_snapshot()
 
 
-# TODO Phase 2: /api/news, /api/news/{symbol}, /api/calendar, /api/macro/{series_id}
+@app.get("/api/news")
+def market_news(limit: int = 50) -> list[dict]:
+    return news.get_market_news(min(limit, 100))
+
+
+@app.get("/api/news/{symbol}")
+def ticker_news(symbol: str, limit: int = 20) -> list[dict]:
+    return news.get_ticker_news(symbol, min(limit, 50))
+
+
+@app.get("/api/calendar")
+def economic_calendar(currencies: str = "", impacts: str = "") -> list[dict]:
+    """Comma-separated filters, e.g. /api/calendar?currencies=USD,EUR&impacts=High,Medium."""
+    split = lambda s: [x for x in s.split(",") if x.strip()]
+    return calendar.get_calendar(split(currencies), split(impacts))
+
+
+@app.get("/api/macro")
+def macro_series_list() -> dict:
+    """The default series and whether a FRED key is configured."""
+    return {"configured": macro.is_configured(),
+            "series": [{"id": k, "title": t} for k, (t, _) in macro.DEFAULT_SERIES.items()]}
+
+
+@app.get("/api/macro/{series_id}")
+def macro_series(series_id: str, start: str | None = None) -> dict:
+    return macro.get_series(series_id, start)
+
+
 # TODO Phase 3: /api/fundamentals/{symbol}, /api/filings/{symbol}
 # TODO Phase 4: POST /api/research/news, POST /api/research/filing
 

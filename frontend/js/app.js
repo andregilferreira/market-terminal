@@ -356,28 +356,263 @@
     renderWatchlist();
     refreshQuote();
     loadHistory();
+    if (currentTab === "news" && started) showTab("news");  // the ticker toggle shows the new symbol
   }
 
-  // ---- Side tabs (content arrives in Phases 2-4) ----
-  const TAB_PHASE = { news: 2, calendar: 2, macro: 2, fundamentals: 3, research: 4 };
+  // ---- Side tabs ----
+  const TAB_PHASE = { fundamentals: 3, research: 4 };
+  const TABS = ["news", "calendar", "macro", "fundamentals", "research"];
+  let currentTab = load("tab", "news");
+  if (!TABS.includes(currentTab)) currentTab = "news";
+  let tabSeq = 0;  // bumps on every tab render so late responses for an old tab are dropped
+
   document.querySelectorAll(".tabs button").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b === btn));
-      showTab(btn.dataset.tab);
-    });
+    btn.addEventListener("click", () => showTab(btn.dataset.tab));
   });
   function showTab(tab) {
-    $("tab-body").replaceChildren(el("p", "muted", "Coming in Phase " + TAB_PHASE[tab] + "."));
+    currentTab = tab;
+    save("tab", tab);
+    document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+    const seq = ++tabSeq;
+    const body = $("tab-body");
+    body.scrollTop = 0;
+    if (tab === "news") renderNews(body, seq);
+    else if (tab === "calendar") renderCalendar(body, seq);
+    else if (tab === "macro") renderMacro(body, seq);
+    else body.replaceChildren(el("p", "muted", "Coming in Phase " + TAB_PHASE[tab] + "."));
+  }
+  const stale = (seq) => seq !== tabSeq;
+
+  function link(href, cls, text) {
+    const a = el("a", cls, text);
+    a.href = href;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    return a;
+  }
+  function segmented(options, value, onPick) {
+    const box = el("div", "segmented");
+    box.setAttribute("role", "group");
+    options.forEach(([key, label]) => {
+      const btn = el("button", key === value ? "active" : "", label);
+      btn.setAttribute("aria-pressed", String(key === value));
+      btn.addEventListener("click", () => { if (key !== value) onPick(key); });
+      box.append(btn);
+    });
+    return box;
+  }
+
+  // ---- News ----
+  function fmtAgo(iso) {
+    if (!iso) return "";
+    const mins = Math.round((Date.now() - new Date(iso)) / 60000);
+    if (mins < 1) return "just now";
+    if (mins < 60) return mins + "m ago";
+    if (mins < 24 * 60) return Math.round(mins / 60) + "h ago";
+    return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  }
+
+  async function renderNews(body, seq) {
+    const mode = load("news.mode", "market");
+    const bar = el("div", "tab-toolbar");
+    bar.append(segmented([["market", "Markets"], ["ticker", state.symbol]], mode, (m) => {
+      save("news.mode", m);
+      showTab("news");
+    }));
+    const list = el("ul", "news");
+    body.replaceChildren(bar, list, el("p", "muted", "Loading…"));
+    try {
+      const items = await Api.news(mode === "ticker" ? state.symbol : "");
+      if (stale(seq)) return;
+      body.lastChild.remove();
+      if (!items.length) body.append(el("p", "muted", "No recent news."));
+      items.forEach((n) => {
+        const li = el("li");
+        const meta = el("div", "news-meta");
+        meta.append(el("span", "news-source", n.source), el("span", "", fmtAgo(n.published)));
+        if (n.published) meta.lastChild.title = new Date(n.published).toLocaleString();
+        li.append(meta, link(n.url, "news-title", n.title));
+        if (n.summary) li.append(el("p", "news-summary", n.summary));
+        list.append(li);
+      });
+    } catch (e) {
+      if (!stale(seq)) body.lastChild.textContent = "News unavailable right now.";
+    }
+  }
+
+  // ---- Economic calendar (Forex Factory feed) ----
+  const IMPACT_LEVELS = { High: 3, Medium: 2, Low: 1, Holiday: 0 };
+  const CAL_CURRENCIES = ["USD", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD", "CNY"];
+
+  function impactMark(impact) {
+    const mark = el("span", "impact impact-" + impact.toLowerCase());
+    mark.title = impact + (impact === "Holiday" ? "" : " impact");
+    for (let i = 1; i <= 3; i++) mark.append(el("i", i <= IMPACT_LEVELS[impact] ? "on" : ""));
+    return mark;
+  }
+
+  function chipRow(label, options, selected, onChange) {
+    const row = el("div", "chips");
+    row.append(el("span", "chips-label", label));
+    options.forEach((opt) => {
+      const chip = el("button", "chip" + (selected.includes(opt) ? " active" : ""), opt);
+      chip.setAttribute("aria-pressed", String(selected.includes(opt)));
+      chip.addEventListener("click", () => {
+        onChange(selected.includes(opt) ? selected.filter((x) => x !== opt) : [...selected, opt]);
+      });
+      row.append(chip);
+    });
+    return row;
+  }
+
+  async function renderCalendar(body, seq) {
+    const filters = load("calendar", { impacts: ["High", "Medium"], currencies: [] });
+    const setFilters = (patch) => { save("calendar", { ...filters, ...patch }); showTab("calendar"); };
+    const head = el("div", "tab-toolbar cal-filters");
+    head.append(
+      chipRow("Impact", Object.keys(IMPACT_LEVELS), filters.impacts, (impacts) => setFilters({ impacts })),
+      chipRow("Currency", CAL_CURRENCIES, filters.currencies, (currencies) => setFilters({ currencies })),
+    );
+    body.replaceChildren(head, el("p", "muted", "Loading…"));
+
+    let events;
+    try {
+      events = await Api.calendar();
+    } catch (e) {
+      if (!stale(seq)) body.lastChild.textContent = "Calendar unavailable right now.";
+      return;
+    }
+    if (stale(seq)) return;
+    body.lastChild.remove();
+
+    // Empty filter = everything. "All" events (e.g. G20 meetings) show whenever currencies are filtered.
+    const shown = events.filter((e) =>
+      (!filters.impacts.length || filters.impacts.includes(e.impact)) &&
+      (!filters.currencies.length || filters.currencies.includes(e.country) || e.country === "All"));
+    if (!shown.length) { body.append(el("p", "muted", "No events match these filters this week.")); return; }
+
+    const now = Date.now();
+    const next = shown.find((e) => new Date(e.date) >= now);
+    const table = el("div", "cal");
+    const cols = el("div", "cal-row cal-cols");
+    ["Time", "", "", "Event", "Fcst", "Prev"].forEach((c) => cols.append(el("span", "", c)));
+    head.append(cols);  // inside the sticky toolbar so the column labels stay visible
+    let day = null, scrollTo = null;
+    shown.forEach((e) => {
+      const when = new Date(e.date);
+      const dayLabel = when.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+      if (dayLabel !== day) {
+        day = dayLabel;
+        const isToday = when.toDateString() === new Date().toDateString();
+        const dh = el("div", "cal-day", dayLabel + (isToday ? " · Today" : ""));
+        table.append(dh);
+        if (isToday) scrollTo = dh;
+      }
+      const row = el("div", "cal-row" + (when < now ? " past" : "") + (e === next ? " next" : ""));
+      const time = e.impact === "Holiday" ? "All day"
+        : when.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+      row.append(el("span", "num", time), el("span", "ccy", e.country), impactMark(e.impact),
+                 el("span", "cal-title", e.title), el("span", "num", e.forecast || "–"),
+                 el("span", "num", e.previous || "–"));
+      row.title = e.title;
+      table.append(row);
+    });
+    body.append(table, el("p", "source-note", "Times in your local time zone. Source: Forex Factory weekly feed (no actuals)."));
+    if (scrollTo) body.scrollTop = scrollTo.offsetTop - head.offsetHeight;  // offsets are relative to .tab-body
+  }
+
+  // ---- Macro (FRED) ----
+  function fmtMacro(value, units) {
+    return value.toFixed(2) + (units === "%" ? "%" : units ? " " + units : "");
+  }
+  function fmtObsDate(iso, frequency) {
+    const d = new Date(iso + "T00:00:00");
+    if (frequency === "Q") return "Q" + (Math.floor(d.getMonth() / 3) + 1) + " " + d.getFullYear();
+    if (frequency === "M") return d.toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+    return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  }
+
+  function macroTile(s) {
+    const obs = s.observations;
+    const tile = el("article", "macro-tile");
+    const title = el("div", "macro-head");
+    title.append(el("span", "macro-title", s.title), link(s.url, "macro-src", "FRED ↗"));
+    const value = el("div", "macro-value num");
+    const sub = el("div", "macro-sub num");
+    const spark = el("div", "spark");
+    tile.append(title, value, sub, spark);
+    if (!obs.length) { value.textContent = "–"; return tile; }
+
+    const last = obs[obs.length - 1], prev = obs[obs.length - 2];
+    function showLatest() {
+      value.textContent = fmtMacro(last.value, s.units);
+      let text = fmtObsDate(last.date, s.frequency);
+      if (prev) {
+        const diff = last.value - prev.value;
+        // Every default series is a percentage, so changes are in percentage points.
+        text += " · " + (diff > 0 ? "+" : "") + diff.toFixed(2) + (s.units === "%" ? " pp" : "") + " vs prior";
+      }
+      sub.textContent = text;
+    }
+    showLatest();
+    const range = el("div", "spark-range");
+    range.append(el("span", "", obs[0].date.slice(0, 4)), el("span", "", last.date.slice(0, 4)));
+    tile.append(range);
+    Sparkline.render(spark, obs, (p) => {
+      if (!p) { showLatest(); return; }
+      value.textContent = fmtMacro(p.value, s.units);
+      sub.textContent = fmtObsDate(p.date, s.frequency);
+    });
+    return tile;
+  }
+
+  async function renderMacro(body, seq) {
+    body.replaceChildren(el("p", "muted", "Loading…"));
+    let list;
+    try {
+      list = await Api.macroList();
+    } catch (e) {
+      if (!stale(seq)) body.firstChild.textContent = "Macro data unavailable right now.";
+      return;
+    }
+    if (stale(seq)) return;
+    if (!list.configured) {
+      const help = el("div", "setup-note");
+      const p1 = el("p", "", "Macro data comes from FRED, which needs a free API key. ");
+      p1.append(link("https://fred.stlouisfed.org/docs/api/api_key.html", "", "Get a key"), ".");
+      const p2 = el("p", "", "Then add it to ");
+      p2.append(el("code", "", ".env"), " as ", el("code", "", "FRED_API_KEY=…"), " and restart the server.");
+      help.append(p1, p2);
+      body.replaceChildren(help);
+      return;
+    }
+    const grid = el("div", "macro-grid");
+    body.replaceChildren(grid);
+    // One tile per series, filled in as each response arrives.
+    list.series.forEach(async (meta) => {
+      const slot = el("article", "macro-tile");
+      slot.append(el("div", "macro-title", meta.title), el("p", "muted", "Loading…"));
+      grid.append(slot);
+      try {
+        const s = await Api.macro(meta.id);
+        if (!stale(seq)) slot.replaceWith(macroTile(s));
+      } catch (e) {
+        if (!stale(seq)) slot.lastChild.textContent = "Unavailable right now.";
+      }
+    });
+    body.append(el("p", "source-note", "Source: Federal Reserve Bank of St. Louis (FRED). Last 5 years."));
   }
 
   // ---- Start ----
+  let started = false;
   PriceChart.create($("chart"), renderLegend);
   applyTheme(load("theme", "auto"));
   if (!RANGES.includes(state.range)) state.range = "6M";
   renderRanges();
   renderWatchlist();
-  showTab("news");
   selectSymbol(state.symbol);
+  showTab(currentTab);
+  started = true;
   refreshWatchlist();
   refreshSnapshot();
 
