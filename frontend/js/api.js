@@ -2,13 +2,24 @@
 var Api = (function () {
   async function get(path) {
     const res = await fetch(path);
-    if (!res.ok) throw new Error(path + " -> HTTP " + res.status);
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      const err = new Error(body.detail || path + " -> HTTP " + res.status);
+      err.status = res.status;
+      throw err;
+    }
     return res.json();
   }
 
+  const enc = encodeURIComponent;
+
   return {
     health: () => get("/api/health"),
-    // TODO Phase 1: quote(symbol), history(symbol, range), search(q), snapshot()
+    quote: (symbol) => get("/api/quote/" + enc(symbol)),
+    quotes: (symbols) => get("/api/quotes?symbols=" + enc(symbols.join(","))),
+    history: (symbol, range) => get("/api/history/" + enc(symbol) + "?range=" + enc(range)),
+    search: (q) => get("/api/search?q=" + enc(q)),
+    snapshot: () => get("/api/snapshot"),
     // TODO Phase 2: news(symbol?), calendar(filters), macro(seriesId)
     // TODO Phase 3: fundamentals(symbol), filings(symbol)
     // TODO Phase 4: researchNews(articles), researchFiling(symbol, url)

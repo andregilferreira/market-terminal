@@ -4,9 +4,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project status
 
-Bloomberg-style market terminal. **Only the skeleton exists**: every module is a stub (`NotImplementedError` /
-TODO), and only `/api/health` and the static frontend work. The full build plan is in `docs/PLAN.md`.
-**Next step: Phase 1 (markets core).** Build phases in order and finish one before starting the next.
+Bloomberg-style market terminal. The full build plan is in `docs/PLAN.md`. **Phase 1 (markets core) is done**:
+`cache.py`, `sources/market.py`, the `/api/quote|quotes|history|search|snapshot` routes, and the search, watchlist,
+quote header, chart and market strip in the frontend. The other source modules are still stubs.
+**Next step: Phase 2 (news, calendar, macro).** Build phases in order and finish one before starting the next.
 
 ## Stack and commands
 
@@ -14,7 +15,9 @@ TODO), and only `/api/health` and the static frontend work. The full build plan 
   served by the backend, using classic `<script>` tags and globals (`Api`, `PriceChart`).
 - Setup: `python -m venv .venv`, `pip install -r requirements.txt`, copy `.env.example` to `.env`.
 - Run: `python -m uvicorn backend.main:app --reload`, then open http://localhost:8000.
-- Tests: `python -m pytest` (`tests/`). Mock all HTTP; tests must not hit real APIs.
+- Tests: `python -m pytest` (`tests/`). Mock all HTTP; tests must not hit real APIs. `tests/conftest.py` gives
+  each test its own temporary cache database.
+- The venv lives in `.venv`; use `.venv/Scripts/python` from the Bash tool.
 
 ## Architecture
 
@@ -30,7 +33,9 @@ TODO), and only `/api/health` and the static frontend work. The full build plan 
 - Use free, trustworthy sources only. Show the source name and link on every news item and AI note.
 - Forex Factory: use the public JSON calendar feed only. Never scrape forexfactory.com.
 - SEC EDGAR: always send `SEC_USER_AGENT`; stay under 10 requests/second.
-- yfinance is unofficial and delayed: cache it and handle failures gracefully.
+- yfinance is unofficial and delayed: cache it and handle failures gracefully. `market.py` raises
+  `SymbolNotFound` (mapped to 404) and `MarketDataError` (502). Quotes come from one batched `yf.download` of
+  5 daily bars; intraday chart times are shifted to the exchange's local clock.
 - Claude API (paid): run AI only on an explicit user click, cache results forever, and label them
   "AI-generated, check sources". Check the `claude-api` skill for the current model id and SDK usage.
 

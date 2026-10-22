@@ -4,18 +4,51 @@ Suggested TTLs: quotes 60s, news 10min, calendar 1h, macro/fundamentals/filings 
 AI results forever (so the same item is never paid for twice).
 """
 
+import json
+import sqlite3
+import time
+
+from backend import config
+
 TTL_QUOTE = 60
+TTL_HISTORY = 5 * 60
 TTL_NEWS = 10 * 60
 TTL_CALENDAR = 60 * 60
 TTL_DAILY = 24 * 60 * 60
 TTL_FOREVER = None
 
 
+def _connect() -> sqlite3.Connection:
+    # A connection per call keeps this safe from FastAPI's worker threads.
+    conn = sqlite3.connect(config.CACHE_PATH, timeout=10)
+    conn.execute("CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, value TEXT NOT NULL, expires REAL)")
+    return conn
+
+
 def get(key: str):
     """Return the cached value for key, or None if missing/expired."""
-    raise NotImplementedError
+    with _connect() as conn:
+        row = conn.execute("SELECT value, expires FROM cache WHERE key = ?", (key,)).fetchone()
+    if row is None:
+        return None
+    value, expires = row
+    if expires is not None and expires < time.time():
+        return None
+    return json.loads(value)
 
 
 def set(key: str, value, ttl: int | None) -> None:
     """Store a JSON-serialisable value; ttl=None means never expires."""
-    raise NotImplementedError
+    expires = None if ttl is None else time.time() + ttl
+    with _connect() as conn:
+        conn.execute("INSERT OR REPLACE INTO cache (key, value, expires) VALUES (?, ?, ?)",
+                     (key, json.dumps(value), expires))
+
+
+def remember(key: str, ttl: int | None, fetch):
+    """Return the cached value for key, or call fetch(), cache its result and return it."""
+    value = get(key)
+    if value is None:
+        value = fetch()
+        set(key, value, ttl)
+    return value

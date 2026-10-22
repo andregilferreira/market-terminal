@@ -4,27 +4,55 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Bloomberg Alike</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Sans+3:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <header class="topbar">
     <strong class="brand">Bloomberg Alike</strong>
-    <input id="search" type="search" placeholder="Search ticker (AAPL, EURUSD=X, BTC-USD)" autocomplete="off">
+    <div class="search-wrap">
+      <input id="search" type="search" placeholder="Search ticker (AAPL, EURUSD=X, BTC-USD)" autocomplete="off"
+             spellcheck="false" role="combobox" aria-expanded="false" aria-controls="search-results">
+      <ul id="search-results" class="search-results" role="listbox" hidden></ul>
+    </div>
     <div class="topbar-actions">
-      <!-- TODO: theme toggle, font picker -->
+      <label class="pick">Text
+        <select id="font-text">
+          <option value="system">System</option>
+          <option value="Inter">Inter</option>
+          <option value="IBM Plex Sans">IBM Plex Sans</option>
+          <option value="Source Sans 3">Source Sans 3</option>
+        </select>
+      </label>
+      <label class="pick">Numbers
+        <select id="font-num">
+          <option value="JetBrains Mono">JetBrains Mono</option>
+          <option value="IBM Plex Mono">IBM Plex Mono</option>
+          <option value="system">System mono</option>
+        </select>
+      </label>
+      <button id="theme" class="btn" type="button" title="Theme">Auto</button>
     </div>
   </header>
+
+  <div id="snapshot" class="snapshot" aria-label="Market overview"></div>
 
   <main class="layout">
     <aside class="panel" id="watchlist">
       <h2>Watchlist</h2>
-      <!-- TODO Phase 1 -->
+      <ul id="watchlist-items" class="watchlist"></ul>
+      <p class="hint" id="watchlist-empty" hidden>Search a ticker and press “+ Watchlist” to add it.</p>
     </aside>
 
     <section class="panel" id="chart-panel">
-      <div id="quote-header"><!-- TODO Phase 1: symbol, price, change --></div>
-      <div id="ranges"><!-- TODO Phase 1: 1D 5D 1M 6M 1Y 5Y --></div>
-      <div id="chart"></div>
+      <div id="quote-header" class="quote-header"></div>
+      <div class="chart-toolbar">
+        <div id="ranges" class="ranges" role="group" aria-label="Chart range"></div>
+        <div id="legend" class="legend num"></div>
+      </div>
+      <div id="chart" class="chart"><p id="chart-msg" class="chart-msg" hidden></p></div>
     </section>
 
     <aside class="panel" id="side">
@@ -38,6 +66,8 @@
       <div class="tab-body" id="tab-body"><!-- TODO Phases 2-4 --></div>
     </aside>
   </main>
+
+  <footer class="footer">Market data from Yahoo Finance via yfinance, delayed. Not investment advice.</footer>
 
   <!-- TradingView Lightweight Charts (Apache-2.0), pinned version -->
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
