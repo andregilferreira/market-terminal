@@ -1,4 +1,4 @@
-// UI wiring: search, watchlist, chart ranges, side tabs, theme/fonts.
+// UI wiring: search, watchlist, chart ranges, side tabs, theme.
 // Persisted settings live in localStorage under `bba.*` (e.g. bba.watchlist, bba.theme).
 (function () {
   const RANGES = ["1D", "5D", "1M", "6M", "1Y", "5Y"];
@@ -10,10 +10,6 @@
     { symbol: "EURUSD=X", name: "EUR/USD" },
     { symbol: "BTC-USD", name: "Bitcoin USD" },
   ];
-  const FONT_STACKS = {
-    text: { system: 'system-ui, -apple-system, "Segoe UI", sans-serif' },
-    num: { system: 'ui-monospace, "Cascadia Mono", Consolas, monospace' },
-  };
 
   const $ = (id) => document.getElementById(id);
 
@@ -73,7 +69,7 @@
     return node;
   }
 
-  // ---- Theme and fonts ----
+  // ---- Theme ----
   const THEMES = ["auto", "light", "dark"];
   const media = window.matchMedia("(prefers-color-scheme: dark)");
 
@@ -89,20 +85,6 @@
     applyTheme(next);
   });
   media.addEventListener("change", () => PriceChart.applyColors());
-
-  function applyFont(kind, value) {
-    const stack = FONT_STACKS[kind][value] || '"' + value + '", ' + FONT_STACKS[kind].system;
-    document.documentElement.style.setProperty(kind === "text" ? "--font-text" : "--font-num", stack);
-    $(kind === "text" ? "font-text" : "font-num").value = value;
-    PriceChart.applyColors();
-  }
-  [["text", "font-text", "Inter"], ["num", "font-num", "JetBrains Mono"]].forEach(([kind, id, fallback]) => {
-    $(id).addEventListener("change", (e) => {
-      save("font." + kind, e.target.value);
-      applyFont(kind, e.target.value);
-    });
-    applyFont(kind, load("font." + kind, fallback));
-  });
 
   // ---- Search ----
   const searchInput = $("search");

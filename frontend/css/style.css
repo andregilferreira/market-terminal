@@ -11,8 +11,8 @@
   --up: #1f8a4c;       /* green/red only for price direction */
   --down: #c2412d;
   --impact-high: #c27c0e;  /* amber: high-impact calendar events */
-  --font-text: "Inter", system-ui, sans-serif;
-  --font-num: "JetBrains Mono", ui-monospace, monospace;
+  --font-text: "IBM Plex Sans", system-ui, sans-serif;
+  --font-num: "IBM Plex Mono", ui-monospace, monospace;
   --radius: 6px;
   color-scheme: light;  /* native scrollbars and controls follow the theme */
 }
@@ -74,7 +74,7 @@ button, input, select { font: inherit; color: inherit; }
   cursor: pointer;
 }
 .btn:hover { border-color: var(--muted); }
-.btn:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.btn:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* Top bar */
 .topbar {
@@ -121,14 +121,6 @@ button, input, select { font: inherit; color: inherit; }
 .search-results .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .search-results .meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .topbar-actions { display: flex; align-items: center; gap: 12px; margin-left: auto; }
-.pick { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
-.pick select {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 4px 6px;
-  font-size: 13px;
-}
 
 /* Market overview strip */
 .snapshot {

@@ -52,8 +52,8 @@ News, Calendar and Macro side tabs (`js/sparkline.js` draws the macro charts). `
 
 The user wants it modern but simple: neutral greyscale tokens on `:root`, dark mode via `prefers-color-scheme` or
 `data-theme`, flat panels, one restrained accent, green/red only for price direction, monospace tabular
-numbers. No gradients, glow, purple, or decorative animation, and no dated 2000s terminal look. The user likes
-being able to pick fonts.
+numbers. No gradients, glow, purple, or decorative animation, and no dated 2000s terminal look. Fonts are fixed
+(the user chose this on 2026-10-23, no font picker): IBM Plex Sans for text, IBM Plex Mono for numbers.
 
 ## Environment quirks (Windows)
 
