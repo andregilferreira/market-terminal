@@ -338,11 +338,12 @@
     renderWatchlist();
     refreshQuote();
     loadHistory();
-    if (currentTab === "news" && started) showTab("news");  // the ticker toggle shows the new symbol
+    // News (ticker toggle) and Fundamentals follow the selected symbol.
+    if ((currentTab === "news" || currentTab === "fundamentals") && started) showTab(currentTab);
   }
 
   // ---- Side tabs ----
-  const TAB_PHASE = { fundamentals: 3, research: 4 };
+  const TAB_PHASE = { research: 4 };
   const TABS = ["news", "calendar", "macro", "fundamentals", "research"];
   let currentTab = load("tab", "news");
   if (!TABS.includes(currentTab)) currentTab = "news";
@@ -361,6 +362,7 @@
     if (tab === "news") renderNews(body, seq);
     else if (tab === "calendar") renderCalendar(body, seq);
     else if (tab === "macro") renderMacro(body, seq);
+    else if (tab === "fundamentals") renderFundamentals(body, seq);
     else body.replaceChildren(el("p", "muted", "Coming in Phase " + TAB_PHASE[tab] + "."));
   }
   const stale = (seq) => seq !== tabSeq;
@@ -583,6 +585,118 @@
       }
     });
     body.append(el("p", "source-note", "Source: Federal Reserve Bank of St. Louis (FRED). Last 5 years."));
+  }
+
+  // ---- Fundamentals (SEC EDGAR) ----
+  const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 2 });
+  const FUND_METRICS = [
+    ["revenue", "Revenue", "money"], ["net_income", "Net income", "money"], ["eps", "Diluted EPS", "eps"],
+    ["gross_margin", "Gross margin", "pct"], ["operating_margin", "Operating margin", "pct"],
+    ["net_margin", "Net margin", "pct"],
+  ];
+
+  function fmtFund(value, kind) {
+    if (value === null || value === undefined) return "–";
+    if (kind === "money") return usd.format(value);
+    if (kind === "eps") return "$" + value.toFixed(2);
+    return value.toFixed(1) + "%";
+  }
+  function fmtPeriod(row, period) {
+    const end = new Date(row.end + "T00:00:00");
+    if (period === "annual") return "FY" + end.getFullYear();
+    return end.toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  }
+  // Change vs the same period a year earlier: % for amounts, percentage points for margins.
+  function fmtYoY(value, prior, kind) {
+    if (value === null || value === undefined || prior === null || prior === undefined) return "";
+    if (kind === "pct") {
+      const diff = value - prior;
+      return (diff > 0 ? "+" : "") + diff.toFixed(1) + " pp YoY";
+    }
+    if (prior <= 0) return "";
+    const pct = (value / prior - 1) * 100;
+    return (pct > 0 ? "+" : "") + pct.toFixed(1) + "% YoY";
+  }
+
+  function fundTile(rows, period, [key, title, kind]) {
+    const tile = el("article", "macro-tile");
+    const value = el("div", "macro-value num");
+    const sub = el("div", "macro-sub num");
+    const spark = el("div", "spark");
+    tile.append(el("div", "macro-title", title), value, sub, spark);
+    const lag = period === "annual" ? 1 : 4;
+    const show = (i) => {
+      const row = rows[i], prior = rows[i - lag];
+      const yoy = prior ? fmtYoY(row[key], prior[key], kind) : "";
+      value.textContent = fmtFund(row[key], kind);
+      sub.textContent = (period === "annual" ? "" : "Qtr to ") + fmtPeriod(row, period) + (yoy ? " · " + yoy : "");
+    };
+    const last = rows.length - 1;
+    show(last);
+    const points = rows.map((r, i) => ({ date: r.end, value: r[key], i })).filter((p) => p.value !== null);
+    Sparkline.render(spark, points, (p) => show(p ? p.i : last));
+    if (points.length) {
+      const range = el("div", "spark-range");
+      range.append(el("span", "", fmtPeriod(rows[points[0].i], period)),
+                   el("span", "", fmtPeriod(rows[points[points.length - 1].i], period)));
+      tile.append(range);
+    }
+    return tile;
+  }
+
+  function filingsList(filings) {
+    const list = el("ul", "filings");
+    filings.forEach((f) => {
+      const li = el("li");
+      li.append(el("span", "form num", f.form), link(f.url, "filing-title", f.description),
+                el("span", "filing-date num", f.filed));
+      if (f.period) li.title = "Period " + f.period;
+      list.append(li);
+    });
+    return list;
+  }
+
+  async function renderFundamentals(body, seq) {
+    const symbol = state.symbol;
+    const period = load("fund.period", "annual");
+    body.replaceChildren(el("p", "muted", "Loading…"));
+    const [fund, filings] = await Promise.allSettled([Api.fundamentals(symbol), Api.filings(symbol)]);
+    if (stale(seq)) return;
+    if (fund.status === "rejected") {
+      const status = fund.reason.status;
+      body.firstChild.textContent = status === 404
+        ? "Fundamentals cover companies that file with the SEC (US-listed stocks), and " + symbol + " isn't one."
+        : status === 503 ? "Add SEC_USER_AGENT to .env to see fundamentals."
+        : "Fundamentals unavailable right now.";
+      return;
+    }
+    const { profile, annual, quarterly } = fund.value;
+    const bar = el("div", "tab-toolbar");
+    bar.append(segmented([["annual", "Annual"], ["quarterly", "Quarterly"]], period, (p) => {
+      save("fund.period", p);
+      showTab("fundamentals");
+    }));
+    const head = el("div", "fund-head");
+    const name = el("div", "fund-name");
+    name.append(el("strong", "", profile.name), link(profile.url, "macro-src", "EDGAR ↗"));
+    const meta = [profile.industry, profile.exchange, profile.fiscal_year_end && "FY ends " + profile.fiscal_year_end];
+    head.append(name, el("div", "fund-meta", meta.filter(Boolean).join(" · ")));
+    body.replaceChildren(bar, head);
+
+    const rows = period === "annual" ? annual : quarterly;
+    if (rows.length) {
+      const grid = el("div", "macro-grid");
+      FUND_METRICS.forEach((m) => { if (rows.some((r) => r[m[0]] !== null)) grid.append(fundTile(rows, period, m)); });
+      body.append(grid);
+    } else {
+      body.append(el("p", "muted", "No US-GAAP figures in this company's filings (foreign filers often report under IFRS)."));
+    }
+
+    body.append(el("h3", "fund-section", "Recent filings"));
+    if (filings.status === "fulfilled" && filings.value.length) body.append(filingsList(filings.value));
+    else body.append(el("p", "muted", filings.status === "fulfilled" ? "No recent filings." : "Filings unavailable right now."));
+    body.append(el("p", "source-note", "Source: SEC EDGAR filings and XBRL data. Figures in USD. Where a company " +
+                                       "only reports the full year, Q4 is the year minus Q1–Q3."));
   }
 
   // ---- Start ----

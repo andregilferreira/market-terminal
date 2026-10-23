@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend.sources import calendar, macro, market, news
+from backend.sources import calendar, edgar, macro, market, news
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 
@@ -38,13 +38,20 @@ def market_data_error(request: Request, exc: market.MarketDataError) -> JSONResp
 @app.exception_handler(news.NewsError)
 @app.exception_handler(calendar.CalendarError)
 @app.exception_handler(macro.MacroError)
+@app.exception_handler(edgar.EdgarError)
 def upstream_error(request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(status_code=502, content={"detail": str(exc)})
 
 
 @app.exception_handler(macro.MacroUnavailable)
-def macro_unavailable(request: Request, exc: macro.MacroUnavailable) -> JSONResponse:
+@app.exception_handler(edgar.EdgarUnavailable)
+def not_configured(request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(status_code=503, content={"detail": str(exc)})
+
+
+@app.exception_handler(edgar.NotInEdgar)
+def not_in_edgar(request: Request, exc: edgar.NotInEdgar) -> JSONResponse:
+    return JSONResponse(status_code=404, content={"detail": str(exc)})
 
 
 @app.get("/api/health")
@@ -109,7 +116,16 @@ def macro_series(series_id: str, start: str | None = None) -> dict:
     return macro.get_series(series_id, start)
 
 
-# TODO Phase 3: /api/fundamentals/{symbol}, /api/filings/{symbol}
+@app.get("/api/fundamentals/{symbol}")
+def fundamentals(symbol: str) -> dict:
+    return edgar.get_fundamentals(symbol)
+
+
+@app.get("/api/filings/{symbol}")
+def filings(symbol: str, limit: int = 20) -> list[dict]:
+    return edgar.get_filings(symbol, limit=min(limit, 100))
+
+
 # TODO Phase 4: POST /api/research/news, POST /api/research/filing
 
 # Mounted last so /api/* routes take priority.

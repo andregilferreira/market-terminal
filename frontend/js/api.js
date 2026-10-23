@@ -24,7 +24,8 @@ var Api = (function () {
     calendar: () => get("/api/calendar"),
     macroList: () => get("/api/macro"),
     macro: (seriesId) => get("/api/macro/" + enc(seriesId)),
-    // TODO Phase 3: fundamentals(symbol), filings(symbol)
+    fundamentals: (symbol) => get("/api/fundamentals/" + enc(symbol)),
+    filings: (symbol) => get("/api/filings/" + enc(symbol)),
     // TODO Phase 4: researchNews(articles), researchFiling(symbol, url)
   };
 })();

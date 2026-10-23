@@ -8,8 +8,10 @@ Bloomberg-style market terminal. The full build plan is in `docs/PLAN.md`. **Pha
 `cache.py`, `sources/market.py`, the `/api/quote|quotes|history|search|snapshot` routes, and the search, watchlist,
 quote header, chart and market strip in the frontend. **Phase 2 (news, calendar, macro) is done**: `news.py`,
 `calendar.py`, `macro.py`, the `/api/news[/{symbol}]`, `/api/calendar` and `/api/macro[/{id}]` routes, and the
-News, Calendar and Macro side tabs (`js/sparkline.js` draws the macro charts). `edgar.py` and `ai.py` are still stubs.
-**Next step: Phase 3 (fundamentals from EDGAR).** Build phases in order and finish one before starting the next.
+News, Calendar and Macro side tabs (`js/sparkline.js` draws the macro charts). **Phase 3 (fundamentals) is done**:
+`edgar.py`, the `/api/fundamentals/{symbol}` and `/api/filings/{symbol}` routes, and the Fundamentals tab.
+`ai.py` and `edgar.get_filing_text` are still stubs. **Phase 4 (AI research with Claude) is on hold: the user does not want to request an Anthropic API key.** Ask before starting it.
+Build phases in order and finish one before starting the next.
 
 ## Stack and commands
 
@@ -34,7 +36,11 @@ News, Calendar and Macro side tabs (`js/sparkline.js` draws the macro charts). `
 
 - Use free, trustworthy sources only. Show the source name and link on every news item and AI note.
 - Forex Factory: use the public JSON calendar feed only. Never scrape forexfactory.com.
-- SEC EDGAR: always send `SEC_USER_AGENT`; stay under 10 requests/second.
+- SEC EDGAR: always send `SEC_USER_AGENT`; stay under 10 requests/second (`edgar._get` spaces requests).
+  companyfacts is several MB per company, so cache only the parsed figures. Revenue tags vary by company and
+  year, so `edgar.TAGS` lists fallbacks merged per period (banks use `RevenuesNetOfInterestExpense`). Q4 is
+  derived as full year minus Q1–Q3 when not reported (not for EPS). Only US-GAAP USD figures are covered;
+  IFRS filers (e.g. TSM) get a profile and filings but no figures. Non-SEC symbols (FX, crypto) return 404.
 - News: RSS from CNBC, MarketWatch, the Fed and the ECB (Reuters has no public RSS). A failed feed is skipped,
   not fatal. Ticker news uses `yf.Search(...).news` because `Ticker.news` is empty in yfinance 1.7.
 - The Forex Factory feed has no `actual` values (forecast and previous only). `calendar.py` keeps the last good

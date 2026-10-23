@@ -1,4 +1,4 @@
-// Small inline-SVG line charts for the macro tiles. Exposed as the `Sparkline` global.
+// Small inline-SVG line charts for the macro and fundamentals tiles. Exposed as the `Sparkline` global.
 // One series, a 2px line, a dashed zero line when the data crosses zero, and a hover crosshair
 // that reports the point under the cursor through onHover(point | null).
 var Sparkline = (function () {
