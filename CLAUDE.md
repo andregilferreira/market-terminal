@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project status
 
-Bloomberg-style market terminal. The full build plan is in `docs/PLAN.md`. **Phase 1 (markets core) is done**:
+Bloomberg-style market terminal. The full build plan is in `docs/PLAN.md`; future feature ideas are in `docs/IDEAS.md`. **Phase 1 (markets core) is done**:
 `cache.py`, `sources/market.py`, the `/api/quote|quotes|history|search|snapshot` routes, and the search, watchlist,
 quote header, chart and market strip in the frontend. **Phase 2 (news, calendar, macro) is done**: `news.py`,
 `calendar.py`, `macro.py`, the `/api/news[/{symbol}]`, `/api/calendar` and `/api/macro[/{id}]` routes, and the
