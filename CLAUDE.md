@@ -15,7 +15,9 @@ Build phases in order and finish one before starting the next.
 
 **IDEAS.md features** are being built one at a time, in the order given in `docs/IDEAS.md`. Done so far: the **command
 bar** (the `COMMANDS` table in `app.js`; the search box also accepts `AAPL FA`, `NVDA GP 1Y`, `CAL`, `?`). New views
-register their command codes in `COMMANDS`.
+register their command codes in `COMMANDS`. **Technical indicators** (`js/indicators.js`: SMA and Wilder RSI; `chart.js`
+draws MA20/50/200 on the main chart and RSI in a second chart below it, synced by logical range; that's why line data is
+padded with whitespace points). Toggles are saved in `bba.indicators`.
 
 ## Stack and commands
 

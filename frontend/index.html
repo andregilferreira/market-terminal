@@ -35,9 +35,11 @@
       <div id="quote-header" class="quote-header"></div>
       <div class="chart-toolbar">
         <div id="ranges" class="ranges" role="group" aria-label="Chart range"></div>
+        <div id="indicators" class="ranges" role="group" aria-label="Indicators"></div>
         <div id="legend" class="legend num"></div>
       </div>
       <div id="chart" class="chart"><p id="chart-msg" class="chart-msg" hidden></p></div>
+      <div id="rsi" class="rsi" hidden></div>
     </section>
 
     <aside class="panel" id="side">
@@ -57,6 +59,7 @@
   <!-- TradingView Lightweight Charts (Apache-2.0), pinned version -->
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
   <script src="js/api.js"></script>
+  <script src="js/indicators.js"></script>
   <script src="js/chart.js"></script>
   <script src="js/sparkline.js"></script>
   <script src="js/app.js"></script>

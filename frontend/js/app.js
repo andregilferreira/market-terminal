@@ -32,6 +32,7 @@
     watchlist: load("watchlist", DEFAULT_WATCHLIST),
     quotes: {},  // symbol -> latest quote from /api/quotes or /api/quote
     pendingName: "",  // name from search/watchlist, shown until the quote arrives
+    indicators: load("indicators", {}),  // {ma20, ma50, ma200, rsi} toggles
   };
 
   // ---- Formatting ----
@@ -397,13 +398,41 @@
     loadHistory();
   }
 
+  // ---- Indicators (moving averages on the chart, RSI in a strip below) ----
+  const INDICATORS = [["ma20", "MA20", "ma-fast"], ["ma50", "MA50", "ma-mid"], ["ma200", "MA200", "ma-slow"],
+                      ["rsi", "RSI", "rsi-val"]];
+
+  function renderIndicators() {
+    const box = $("indicators");
+    box.replaceChildren();
+    INDICATORS.forEach(([key, label]) => {
+      const on = !!state.indicators[key];
+      const btn = el("button", on ? "active" : "", label);
+      btn.setAttribute("aria-pressed", String(on));
+      btn.title = key === "rsi" ? "Relative Strength Index (14)" : label.slice(2) + "-bar moving average";
+      btn.addEventListener("click", () => {
+        state.indicators = { ...state.indicators, [key]: !on };
+        save("indicators", state.indicators);
+        renderIndicators();
+        PriceChart.setIndicators(state.indicators);
+      });
+      box.append(btn);
+    });
+  }
+
   function renderLegend(bar) {
     const legend = $("legend");
-    if (!bar) { legend.textContent = ""; return; }
+    legend.replaceChildren();
+    if (!bar) return;
     const p = (v) => fmtPrice(v, state.symbol);
     const parts = ["O " + p(bar.open), "H " + p(bar.high), "L " + p(bar.low), "C " + p(bar.close)];
     if (bar.volume) parts.push("V " + fmtCompact(bar.volume));
-    legend.textContent = parts.join("  ");
+    legend.append(parts.join("  "));
+    INDICATORS.forEach(([key, label, cls]) => {
+      if (!(key in bar)) return;
+      const v = bar[key];
+      legend.append("  ", el("span", cls, label + " " + (v === null ? "–" : key === "rsi" ? v.toFixed(1) : p(v))));
+    });
   }
 
   // ---- Selection ----
@@ -780,10 +809,12 @@
 
   // ---- Start ----
   let started = false;
-  PriceChart.create($("chart"), renderLegend);
+  PriceChart.create($("chart"), $("rsi"), renderLegend);
+  PriceChart.setIndicators(state.indicators);
   applyTheme(load("theme", "auto"));
   if (!RANGES.includes(state.range)) state.range = "6M";
   renderRanges();
+  renderIndicators();
   renderWatchlist();
   selectSymbol(state.symbol);
   showTab(currentTab);
