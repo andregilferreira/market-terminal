@@ -2,7 +2,20 @@
 
 Features that need no paid key. They're built one at a time in the suggested order, with a commit after each. Done items are marked **(done)**.
 
-**Suggested order:** command bar → technical indicators → insider trading → portfolio tracker → the rest.
+**Done:** command bar, technical indicators, insider trading, portfolio tracker.
+
+**Still to do, in this order** (one commit each):
+1. **Earnings & dividends + analyst ratings**: new `backend/sources/company.py` (yfinance), `/api/earnings` and
+   `/api/analysts`, shown in the Company tab's Earnings view. Commands `ERN`, `DVD`, `ANR`.
+2. **Big investors**: Yahoo holders data (not EDGAR 13F, which would mean scanning every fund's filings),
+   `/api/holders`, shown under the insider trades in Ownership. Command `HDS`.
+3. **Options chain**: `/api/options?expiry=`, with the expected move from the at-the-money straddle, in the Options
+   view. Command `OMON`.
+4. **Yield curve**: new `treasury.py` (US Treasury daily rates, no key). Check first that Treasury answers a script
+   request; then `/api/yieldcurve`, shown as a tile above the FRED content in Macro.
+5. **Compare chart**: up to 4 extra symbols as % change on the main chart (`bba.compare`). Command `COMP`.
+6. **Price alerts**: bell in the quote header, browser notification, list under the watchlist (`bba.alerts`). Command `ALRT`.
+7. **Market heatmap**: equal-size tiles in the left panel's Heatmap view. Command `HEAT`.
 
 ## Free data sources not used yet
 
