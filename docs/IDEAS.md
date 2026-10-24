@@ -1,6 +1,6 @@
 # Future ideas
 
-Features that need no paid key. None are started yet; pick one at a time and commit after each.
+Features that need no paid key. They're built one at a time in the suggested order, with a commit after each. Done items are marked **(done)**.
 
 **Suggested order:** command bar → technical indicators → insider trading → portfolio tracker → the rest.
 
@@ -15,7 +15,7 @@ Features that need no paid key. None are started yet; pick one at a time and com
 
 ## Features that run in the browser (no new data source)
 
-- **Command bar**: type a ticker plus a code, e.g. `AAPL FA` for fundamentals or `AAPL N` for news, then Enter to jump there, like a real terminal.
+- **Command bar (done)**: type a ticker plus a code, e.g. `AAPL FA` for fundamentals or `AAPL N` for news, then Enter to jump there, like a real terminal. `?` lists the codes.
 - **Technical indicators**: moving averages, RSI and volume on the price chart.
 - **Compare chart**: 2–5 symbols on one chart as % change since a start date (e.g. AAPL vs MSFT vs S&P 500).
 - **Portfolio tracker**: holdings and cost basis → today's gain or loss, total return, allocation.

@@ -99,11 +99,13 @@
   function renderResults() {
     resultsList.replaceChildren();
     results.forEach((r, i) => {
-      const li = el("li");
+      const li = el("li", r.command ? "cmd" : "");
       li.setAttribute("role", "option");
       li.setAttribute("aria-selected", String(i === activeIndex));
-      li.append(el("span", "sym num", r.symbol), el("span", "name", r.name),
-                el("span", "meta", [r.exchange, r.type].filter(Boolean).join(" · ")));
+      if (r.command) li.append(el("span", "sym num", commandText(r.command)), el("span", "name", "→ " + commandLabel(r.command)),
+                               el("span", "meta", "Command"));
+      else li.append(el("span", "sym num", r.symbol), el("span", "name", r.name),
+                     el("span", "meta", [r.exchange, r.type].filter(Boolean).join(" · ")));
       li.addEventListener("mousedown", (e) => {
         e.preventDefault();  // keep focus so blur doesn't close the list first
         pickResult(r);
@@ -116,23 +118,34 @@
   function pickResult(r) {
     searchInput.value = "";
     closeResults();
-    selectSymbol(r.symbol, r.name);
+    if (r.command) runCommand(r.command);
+    else selectSymbol(r.symbol, r.name);
   }
 
   searchInput.addEventListener("input", () => {
     clearTimeout(searchTimer);
     const q = searchInput.value.trim();
     if (!q) { results = []; closeResults(); return; }
+    // A command shows as the first row right away; a bare code ("FA") could also be a ticker, so still search.
+    const command = parseCommand(q);
+    const hint = command ? [{ command }] : [];
+    const multiWord = /\s/.test(q);
+    if (command || results.some((r) => r.command)) {
+      results = multiWord ? hint : hint.concat(results.filter((r) => !r.command));
+      activeIndex = results.length ? 0 : -1;
+      renderResults();
+    }
+    if (command && multiWord) { ++searchSeq; return; }
     searchTimer = setTimeout(async () => {
       const seq = ++searchSeq;
       try {
         const found = await Api.search(q);
         if (seq !== searchSeq) return;  // a newer search already started
-        results = found;
-        activeIndex = found.length ? 0 : -1;
+        results = hint.concat(found);
+        activeIndex = results.length ? 0 : -1;
         renderResults();
       } catch (e) {
-        if (seq === searchSeq) { results = []; closeResults(); }
+        if (seq === searchSeq) { results = hint; activeIndex = hint.length ? 0 : -1; renderResults(); }
       }
     }, 250);
   });
@@ -145,13 +158,78 @@
       renderResults();
     } else if (e.key === "Enter") {
       e.preventDefault();
+      const q = searchInput.value.trim();
+      const command = q && parseCommand(q);
       if (!resultsList.hidden && results[activeIndex]) pickResult(results[activeIndex]);
-      else if (searchInput.value.trim()) pickResult({ symbol: searchInput.value.trim().toUpperCase(), name: "" });
+      else if (command) pickResult({ command });
+      else if (q) pickResult({ symbol: q.toUpperCase(), name: "" });
     } else if (e.key === "Escape") {
       closeResults();
     }
   });
   searchInput.addEventListener("blur", closeResults);
+
+  // ---- Command bar: "AAPL FA", "NVDA GP 1Y", "CAL", "?" ----
+  // Codes follow Bloomberg's mnemonics. Codes with `symbol: true` act on a ticker, or on the current one when
+  // typed alone. `args` lists the allowed optional argument.
+  const COMMANDS = {
+    GP: { label: "Chart", symbol: true, args: RANGES, run: (s, arg) => openChart(s, arg) },
+    N: { label: "News", symbol: true, run: (s) => { save("news.mode", "ticker"); openTab("news", s); } },
+    FA: { label: "Financials", symbol: true, run: (s) => openTab("fundamentals", s) },
+    CAL: { label: "Economic calendar", run: () => showTab("calendar") },
+    ECO: { label: "Macro", run: () => showTab("macro") },
+    HELP: { label: "List commands", run: () => showHelp() },
+  };
+  COMMANDS["?"] = COMMANDS.HELP;
+
+  // Returns {code, symbol, arg} or null. "AAPL CAL" and unknown arguments are not commands.
+  function parseCommand(text) {
+    const parts = text.trim().toUpperCase().split(/\s+/);
+    const bare = COMMANDS[parts[0]] !== undefined;
+    const [symbol, code, arg] = bare ? [null, ...parts] : parts;
+    const cmd = COMMANDS[code];
+    if (!cmd || parts.length > (bare ? 2 : 3)) return null;
+    if (symbol && !cmd.symbol) return null;
+    if (arg !== undefined && !(cmd.args || []).includes(arg)) return null;
+    return { code, symbol: cmd.symbol ? symbol || state.symbol : null, arg };
+  }
+  function commandText(c) {
+    return [c.symbol, c.code, c.arg].filter(Boolean).join(" ");
+  }
+  function commandLabel(c) {
+    return COMMANDS[c.code].label + (c.arg ? " (" + c.arg + ")" : "");
+  }
+  function runCommand(c) {
+    COMMANDS[c.code].run(c.symbol, c.arg);
+  }
+  function openTab(tab, symbol) {
+    if (symbol !== state.symbol) selectSymbol(symbol);
+    showTab(tab);
+  }
+  function openChart(symbol, range) {
+    if (symbol === state.symbol) { if (range) setRange(range); return; }
+    if (range) { state.range = range; save("range", range); renderRanges(); }
+    selectSymbol(symbol);
+  }
+
+  // Lists the commands in the side panel until a tab is clicked.
+  function showHelp() {
+    ++tabSeq;
+    const body = $("tab-body");
+    body.scrollTop = 0;
+    const list = el("ul", "filings");
+    Object.entries(COMMANDS).forEach(([code, cmd]) => {
+      if (code === "?") return;
+      const example = code === "GP" ? "NVDA GP 1Y" : cmd.symbol ? "AAPL " + code : code;
+      const li = el("li");
+      li.append(el("span", "form num", code), el("span", "", cmd.label + (code === "HELP" ? " (or ?)" : "")),
+                el("span", "filing-date num", example));
+      list.append(li);
+    });
+    body.replaceChildren(el("h3", "fund-section", "Commands"), list,
+      el("p", "source-note", "Type a ticker plus a code and press Enter. A code on its own acts on the current symbol. " +
+                             "Chart ranges: " + RANGES.join(", ") + "."));
+  }
 
   // ---- Watchlist ----
   function inWatchlist(symbol) {
@@ -307,15 +385,16 @@
     RANGES.forEach((r) => {
       const btn = el("button", r === state.range ? "active" : "", r);
       btn.setAttribute("aria-pressed", String(r === state.range));
-      btn.addEventListener("click", () => {
-        if (r === state.range) return;
-        state.range = r;
-        save("range", r);
-        renderRanges();
-        loadHistory();
-      });
+      btn.addEventListener("click", () => setRange(r));
       box.append(btn);
     });
+  }
+  function setRange(r) {
+    if (r === state.range) return;
+    state.range = r;
+    save("range", r);
+    renderRanges();
+    loadHistory();
   }
 
   function renderLegend(bar) {

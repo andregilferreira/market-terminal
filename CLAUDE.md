@@ -13,6 +13,10 @@ News, Calendar and Macro side tabs (`js/sparkline.js` draws the macro charts). *
 `ai.py` and `edgar.get_filing_text` are still stubs. **Phase 4 (AI research with Claude) is on hold: the user does not want to request an Anthropic API key.** Ask before starting it.
 Build phases in order and finish one before starting the next.
 
+**IDEAS.md features** are being built one at a time, in the order given in `docs/IDEAS.md`. Done so far: the **command
+bar** (the `COMMANDS` table in `app.js`; the search box also accepts `AAPL FA`, `NVDA GP 1Y`, `CAL`, `?`). New views
+register their command codes in `COMMANDS`.
+
 ## Stack and commands
 
 - Backend: Python 3.14, FastAPI (`backend/`). Frontend: plain HTML/CSS/JS with no build step (`frontend/`),
