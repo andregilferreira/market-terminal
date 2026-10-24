@@ -6,7 +6,7 @@ Features that need no paid key. They're built one at a time in the suggested ord
 
 ## Free data sources not used yet
 
-- **Insider trading** (SEC EDGAR, Form 4): recent purchases and sales by executives and directors, with share counts and prices. Reuses the Phase 3 EDGAR client.
+- **Insider trading (done)** (SEC EDGAR, Form 4): recent purchases and sales by executives and directors, with share counts and prices. Reuses the Phase 3 EDGAR client.
 - **Earnings & dividends** (Yahoo Finance): next earnings date, past results against analyst estimates, dividend history and yield.
 - **Analyst ratings** (Yahoo Finance): buy, hold and sell counts, average price target, recent upgrades and downgrades.
 - **Options chain** (Yahoo Finance): calls and puts per expiry, plus the move the market expects.

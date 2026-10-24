@@ -20,8 +20,8 @@ SUBMISSIONS = {
         "form": ["4", "8-K", "10-Q", "10-K"],
         "filingDate": ["2026-10-22", "2026-07-31", "2026-07-31", "2025-10-31"],
         "reportDate": ["2026-10-20", "2026-07-31", "2026-06-27", "2025-09-27"],
-        "accessionNumber": ["0001-26-1", "0000320193-26-000019", "0000320193-26-000020", "0000320193-25-000079"],
-        "primaryDocument": ["form4.xml", "a8-k.htm", "aapl-20260627.htm", "aapl-20250927.htm"],
+        "accessionNumber": ["0001140361-26-040540", "0000320193-26-000019", "0000320193-26-000020", "0000320193-25-000079"],
+        "primaryDocument": ["xslF345X06/form4.xml", "a8-k.htm", "aapl-20260627.htm", "aapl-20250927.htm"],
         "primaryDocDescription": ["", "8-K", "10-Q", "10-K"],
         "items": ["", "2.02,9.01", "", ""],
     }},
@@ -55,6 +55,40 @@ FACTS = {"facts": {"us-gaap": {
 }}}
 
 
+FORM4 = """<?xml version="1.0"?>
+<ownershipDocument>
+  <reportingOwner>
+    <reportingOwnerId><rptOwnerName>Newstead Jennifer</rptOwnerName></reportingOwnerId>
+    <reportingOwnerRelationship>
+      <isDirector>false</isDirector><isOfficer>true</isOfficer>
+      <officerTitle>SVP, GC and Government Affairs</officerTitle>
+    </reportingOwnerRelationship>
+  </reportingOwner>
+  <nonDerivativeTable>
+    <nonDerivativeTransaction>
+      <transactionDate><value>2026-10-15</value></transactionDate>
+      <transactionCoding><transactionCode>M</transactionCode></transactionCoding>
+      <transactionAmounts>
+        <transactionShares><value>5000</value></transactionShares>
+        <transactionPricePerShare><value>0</value></transactionPricePerShare>
+        <transactionAcquiredDisposedCode><value>A</value></transactionAcquiredDisposedCode>
+      </transactionAmounts>
+      <postTransactionAmounts><sharesOwnedFollowingTransaction><value>37194</value></sharesOwnedFollowingTransaction></postTransactionAmounts>
+    </nonDerivativeTransaction>
+    <nonDerivativeTransaction>
+      <transactionDate><value>2026-10-20</value></transactionDate>
+      <transactionCoding><transactionCode>S</transactionCode></transactionCoding>
+      <transactionAmounts>
+        <transactionShares><value>2399</value></transactionShares>
+        <transactionPricePerShare><value>339.62</value></transactionPricePerShare>
+        <transactionAcquiredDisposedCode><value>D</value></transactionAcquiredDisposedCode>
+      </transactionAmounts>
+      <postTransactionAmounts><sharesOwnedFollowingTransaction><value>34795</value></sharesOwnedFollowingTransaction></postTransactionAmounts>
+    </nonDerivativeTransaction>
+  </nonDerivativeTable>
+</ownershipDocument>"""
+
+
 @pytest.fixture
 def sec(monkeypatch):
     monkeypatch.setattr(config, "SEC_USER_AGENT", "Test App test@example.com")
@@ -71,6 +105,8 @@ def sec(monkeypatch):
             return httpx.Response(200, json=SUBMISSIONS, request=request)
         if "companyfacts/CIK0000320193" in url:
             return httpx.Response(200, json=FACTS, request=request)
+        if url.endswith("/000114036126040540/form4.xml"):
+            return httpx.Response(200, text=FORM4, request=request)
         return httpx.Response(404, request=request)
 
     monkeypatch.setattr(edgar.httpx, "get", get)
@@ -111,6 +147,29 @@ def test_filings(sec):
     assert [f["description"] for f in filings] == ["Earnings release", "Quarterly report", "Annual report"]
     assert filings[1]["url"] == ("https://www.sec.gov/Archives/edgar/data/320193/000032019326000020/"
                                  "aapl-20260627.htm")
+
+
+def test_insider_trades(sec):
+    trades = client.get("/api/insiders/aapl").json()
+    assert [(t["date"], t["type"], t["acquired"]) for t in trades] == [
+        ("2026-10-20", "Sale", False), ("2026-10-15", "Option exercise", True)]
+    sale = trades[0]
+    assert sale["owner"] == "Newstead Jennifer" and sale["role"] == "SVP, GC and Government Affairs"
+    assert sale["shares"] == 2399 and sale["price"] == 339.62 and sale["value"] == 814_748.38
+    assert sale["owned_after"] == 34795 and sale["filed"] == "2026-10-22"
+    assert sale["url"].endswith("/000114036126040540/xslF345X06/form4.xml")  # the readable page, not the raw XML
+    assert trades[1]["price"] is None and trades[1]["value"] is None  # a $0 price means no cash changed hands
+
+
+def test_insider_filings_are_cached_forever(sec):
+    edgar.get_insider_trades("AAPL")
+    edgar.cache.set("edgar:insiders:320193:20", None, None)  # the daily list expires; the filing itself stays
+    edgar.get_insider_trades("AAPL")
+    assert sum(url.endswith("form4.xml") for url in sec) == 1
+
+
+def test_insiders_for_non_sec_symbol_is_404(sec):
+    assert client.get("/api/insiders/EURUSD=X").status_code == 404
 
 
 def test_results_are_cached(sec):

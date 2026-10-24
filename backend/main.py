@@ -126,6 +126,11 @@ def filings(symbol: str, limit: int = 20) -> list[dict]:
     return edgar.get_filings(symbol, limit=min(limit, 100))
 
 
+@app.get("/api/insiders/{symbol}")
+def insiders(symbol: str, limit: int = 20) -> list[dict]:
+    return edgar.get_insider_trades(symbol, limit=min(limit, edgar.INSIDER_FILINGS))
+
+
 # TODO Phase 4: POST /api/research/news, POST /api/research/filing
 
 # Mounted last so /api/* routes take priority.

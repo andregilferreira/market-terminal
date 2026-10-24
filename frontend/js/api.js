@@ -26,6 +26,7 @@ var Api = (function () {
     macro: (seriesId) => get("/api/macro/" + enc(seriesId)),
     fundamentals: (symbol) => get("/api/fundamentals/" + enc(symbol)),
     filings: (symbol) => get("/api/filings/" + enc(symbol)),
+    insiders: (symbol) => get("/api/insiders/" + enc(symbol)),
     // TODO Phase 4: researchNews(articles), researchFiling(symbol, url)
   };
 })();

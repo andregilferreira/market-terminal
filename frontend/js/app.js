@@ -176,7 +176,8 @@
   const COMMANDS = {
     GP: { label: "Chart", symbol: true, args: RANGES, run: (s, arg) => openChart(s, arg) },
     N: { label: "News", symbol: true, run: (s) => { save("news.mode", "ticker"); openTab("news", s); } },
-    FA: { label: "Financials", symbol: true, run: (s) => openTab("fundamentals", s) },
+    FA: { label: "Financials", symbol: true, run: (s) => openCompany("financials", s) },
+    INS: { label: "Insider trades", symbol: true, run: (s) => openCompany("ownership", s) },
     CAL: { label: "Economic calendar", run: () => showTab("calendar") },
     ECO: { label: "Macro", run: () => showTab("macro") },
     HELP: { label: "List commands", run: () => showHelp() },
@@ -206,6 +207,10 @@
   function openTab(tab, symbol) {
     if (symbol !== state.symbol) selectSymbol(symbol);
     showTab(tab);
+  }
+  function openCompany(view, symbol) {
+    save("company.view", view);
+    openTab("company", symbol);
   }
   function openChart(symbol, range) {
     if (symbol === state.symbol) { if (range) setRange(range); return; }
@@ -446,14 +451,15 @@
     renderWatchlist();
     refreshQuote();
     loadHistory();
-    // News (ticker toggle) and Fundamentals follow the selected symbol.
-    if ((currentTab === "news" || currentTab === "fundamentals") && started) showTab(currentTab);
+    // News (ticker toggle) and the Company tab follow the selected symbol.
+    if ((currentTab === "news" || currentTab === "company") && started) showTab(currentTab);
   }
 
   // ---- Side tabs ----
   const TAB_PHASE = { research: 4 };
-  const TABS = ["news", "calendar", "macro", "fundamentals", "research"];
+  const TABS = ["news", "calendar", "macro", "company", "research"];
   let currentTab = load("tab", "news");
+  if (currentTab === "fundamentals") currentTab = "company";  // the tab's old name
   if (!TABS.includes(currentTab)) currentTab = "news";
   let tabSeq = 0;  // bumps on every tab render so late responses for an old tab are dropped
 
@@ -470,7 +476,7 @@
     if (tab === "news") renderNews(body, seq);
     else if (tab === "calendar") renderCalendar(body, seq);
     else if (tab === "macro") renderMacro(body, seq);
-    else if (tab === "fundamentals") renderFundamentals(body, seq);
+    else if (tab === "company") renderCompany(body, seq);
     else body.replaceChildren(el("p", "muted", "Coming in Phase " + TAB_PHASE[tab] + "."));
   }
   const stale = (seq) => seq !== tabSeq;
@@ -764,25 +770,28 @@
     return list;
   }
 
-  async function renderFundamentals(body, seq) {
+  // SEC-based views share these messages when the request fails.
+  function secError(err, symbol, what) {
+    return err.status === 404
+      ? what + " cover companies that file with the SEC (US-listed stocks), and " + symbol + " isn't one."
+      : err.status === 503 ? "Add SEC_USER_AGENT to .env to see " + what.toLowerCase() + "."
+      : what + " unavailable right now.";
+  }
+
+  async function renderFinancials(body, seq, bar) {
     const symbol = state.symbol;
     const period = load("fund.period", "annual");
-    body.replaceChildren(el("p", "muted", "Loading…"));
+    body.replaceChildren(bar, el("p", "muted", "Loading…"));
     const [fund, filings] = await Promise.allSettled([Api.fundamentals(symbol), Api.filings(symbol)]);
     if (stale(seq)) return;
     if (fund.status === "rejected") {
-      const status = fund.reason.status;
-      body.firstChild.textContent = status === 404
-        ? "Fundamentals cover companies that file with the SEC (US-listed stocks), and " + symbol + " isn't one."
-        : status === 503 ? "Add SEC_USER_AGENT to .env to see fundamentals."
-        : "Fundamentals unavailable right now.";
+      body.lastChild.textContent = secError(fund.reason, symbol, "Fundamentals");
       return;
     }
     const { profile, annual, quarterly } = fund.value;
-    const bar = el("div", "tab-toolbar");
     bar.append(segmented([["annual", "Annual"], ["quarterly", "Quarterly"]], period, (p) => {
       save("fund.period", p);
-      showTab("fundamentals");
+      showTab("company");
     }));
     const head = el("div", "fund-head");
     const name = el("div", "fund-name");
@@ -805,6 +814,87 @@
     else body.append(el("p", "muted", filings.status === "fulfilled" ? "No recent filings." : "Filings unavailable right now."));
     body.append(el("p", "source-note", "Source: SEC EDGAR filings and XBRL data. Figures in USD. Where a company " +
                                        "only reports the full year, Q4 is the year minus Q1–Q3."));
+  }
+
+  // ---- Ownership: insider trades (SEC Form 4) ----
+  const MARKET_TRADES = ["P", "S"];  // open-market buys and sales; awards, exercises and tax sales are routine
+  const shares = (n) => n.toLocaleString("en-US", { maximumFractionDigits: 0 });
+
+  function fmtDay(iso) {
+    const d = new Date(iso + "T00:00:00");
+    const opts = { month: "short", day: "numeric" };
+    if (d.getFullYear() !== new Date().getFullYear()) opts.year = "2-digit";
+    return d.toLocaleDateString("en-US", opts);
+  }
+
+  function tradeRow(t) {
+    const li = el("li");
+    const who = el("div", "trade-who");
+    who.append(link(t.url, "trade-owner", t.owner), el("div", "trade-role", t.role));
+    const amount = el("div", "trade-amt num");
+    const sign = t.shares === null ? "" : t.acquired ? "+" : "−";
+    amount.append(el("div", "", t.type + " " + (t.shares === null ? "–" : sign + shares(t.shares))),
+                  el("div", "trade-sub", t.price ? "@ " + t.price.toFixed(2) + " · " + usd.format(t.value) : ""));
+    li.append(el("span", "filing-date num", fmtDay(t.date)), who, amount);
+    if (t.owned_after !== null) li.title = "Owns " + shares(t.owned_after) + " shares after this trade";
+    return li;
+  }
+
+  async function renderOwnership(body, seq, bar) {
+    const symbol = state.symbol;
+    const showAll = load("insiders.all", false);
+    const ALL = "Awards, exercises, tax";
+    bar.append(chipRow("Include", [ALL], showAll ? [ALL] : [], (sel) => {
+      save("insiders.all", sel.length > 0);
+      showTab("company");
+    }));
+    body.replaceChildren(bar, el("p", "muted", "Loading…"));
+    let trades;
+    try {
+      trades = await Api.insiders(symbol);
+    } catch (e) {
+      if (!stale(seq)) body.lastChild.textContent = secError(e, symbol, "Insider trades");
+      return;
+    }
+    if (stale(seq)) return;
+    body.lastChild.remove();
+
+    const ofCode = (code) => trades.filter((t) => t.code === code);
+    const total = (code) => ofCode(code).reduce((sum, t) => sum + (t.value || 0), 0);
+    const summary = el("div", "trade-summary num");
+    summary.append(el("span", "", "Buys " + usd.format(total("P")) + " (" + ofCode("P").length + ")"),
+                   el("span", "", "Sales " + usd.format(total("S")) + " (" + ofCode("S").length + ")"));
+    body.append(el("h3", "fund-section", "Insider trades"), summary);
+
+    const shown = showAll ? trades : trades.filter((t) => MARKET_TRADES.includes(t.code));
+    if (shown.length) {
+      const list = el("ul", "filings trades");
+      shown.forEach((t) => list.append(tradeRow(t)));
+      body.append(list);
+    } else {
+      body.append(el("p", "muted", trades.length ? "No open-market buys or sales in the latest filings."
+                                                 : "No recent Form 4 filings."));
+    }
+    const since = trades.length ? " since " + fmtDay(trades[trades.length - 1].date) : "";
+    body.append(el("p", "source-note", "Source: the latest 20 SEC Form 4 filings" + since + ". Common stock only; " +
+                                       "options and other derivatives are left out. Click a name to open the filing."));
+  }
+
+  // ---- Company tab: Financials · Earnings · Ownership · Options ----
+  const COMPANY_VIEWS = [["financials", "Financials"], ["earnings", "Earnings"], ["ownership", "Ownership"],
+                         ["options", "Options"]];
+  const COMPANY_RENDER = { financials: renderFinancials, ownership: renderOwnership };
+
+  function renderCompany(body, seq) {
+    let view = load("company.view", "financials");
+    if (!COMPANY_VIEWS.some(([key]) => key === view)) view = "financials";
+    const bar = el("div", "tab-toolbar");
+    bar.append(segmented(COMPANY_VIEWS, view, (v) => {
+      save("company.view", v);
+      showTab("company");
+    }));
+    if (COMPANY_RENDER[view]) COMPANY_RENDER[view](body, seq, bar);
+    else body.replaceChildren(bar, el("p", "muted", "Coming soon."));
   }
 
   // ---- Start ----

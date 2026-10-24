@@ -9,7 +9,8 @@ Bloomberg-style market terminal. The full build plan is in `docs/PLAN.md`; futur
 quote header, chart and market strip in the frontend. **Phase 2 (news, calendar, macro) is done**: `news.py`,
 `calendar.py`, `macro.py`, the `/api/news[/{symbol}]`, `/api/calendar` and `/api/macro[/{id}]` routes, and the
 News, Calendar and Macro side tabs (`js/sparkline.js` draws the macro charts). **Phase 3 (fundamentals) is done**:
-`edgar.py`, the `/api/fundamentals/{symbol}` and `/api/filings/{symbol}` routes, and the Fundamentals tab.
+`edgar.py`, the `/api/fundamentals/{symbol}` and `/api/filings/{symbol}` routes, and what is now the Company tab's
+Financials view.
 `ai.py` and `edgar.get_filing_text` are still stubs. **Phase 4 (AI research with Claude) is on hold: the user does not want to request an Anthropic API key.** Ask before starting it.
 Build phases in order and finish one before starting the next.
 
@@ -17,7 +18,10 @@ Build phases in order and finish one before starting the next.
 bar** (the `COMMANDS` table in `app.js`; the search box also accepts `AAPL FA`, `NVDA GP 1Y`, `CAL`, `?`). New views
 register their command codes in `COMMANDS`. **Technical indicators** (`js/indicators.js`: SMA and Wilder RSI; `chart.js`
 draws MA20/50/200 on the main chart and RSI in a second chart below it, synced by logical range; that's why line data is
-padded with whitespace points). Toggles are saved in `bba.indicators`.
+padded with whitespace points). Toggles are saved in `bba.indicators`. **Insider trading**: the Fundamentals tab is now
+**Company** with sub-views `Financials · Earnings · Ownership · Options` (`COMPANY_VIEWS`/`COMPANY_RENDER` in `app.js`,
+`bba.company.view`; Earnings and Options say "Coming soon" until their step). Ownership shows Form 4 trades from
+`edgar.get_insider_trades` via `/api/insiders/{symbol}` (command `INS`).
 
 ## Stack and commands
 
@@ -47,6 +51,9 @@ padded with whitespace points). Toggles are saved in `bba.indicators`.
   year, so `edgar.TAGS` lists fallbacks merged per period (banks use `RevenuesNetOfInterestExpense`). Q4 is
   derived as full year minus Q1–Q3 when not reported (not for EPS). Only US-GAAP USD figures are covered;
   IFRS filers (e.g. TSM) get a profile and filings but no figures. Non-SEC symbols (FX, crypto) return 404.
+  Form 4: the submissions feed lists up to 40 recent filings (`insider_filings`); its `primaryDocument` is the
+  rendered page (`xslF345X06/form4.xml`), and the raw XML is the same name without that folder. Each parsed filing
+  is cached forever, the trade list daily. Only the non-derivative table (common stock) is read.
 - News: RSS from CNBC, MarketWatch, the Fed and the ECB (Reuters has no public RSS). A failed feed is skipped,
   not fatal. Ticker news uses `yf.Search(...).news` because `Ticker.news` is empty in yfinance 1.7.
 - The Forex Factory feed has no `actual` values (forecast and previous only). `calendar.py` keeps the last good

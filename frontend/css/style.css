@@ -285,7 +285,7 @@ button, input, select { font: inherit; color: inherit; }
 .tabs button:hover { color: var(--text); }
 .tabs button.active { color: var(--text); border-bottom-color: var(--accent); }
 .tab-body { position: relative; padding: 0 12px 12px; overflow-y: auto; flex: 1; }
-.tab-body > .muted:first-child, .tab-body > .setup-note { margin-top: 12px; }
+.tab-body > .muted:first-child, .tab-body > .setup-note, .tab-toolbar + .muted { margin-top: 12px; }
 .tab-toolbar {
   position: sticky;
   top: 0;
@@ -406,6 +406,14 @@ button, input, select { font: inherit; color: inherit; }
 .filing-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-decoration: none; }
 .filing-title:hover { color: var(--accent); text-decoration: underline; }
 .filing-date { color: var(--muted); }
+/* Insider trades */
+.trade-summary { display: flex; gap: 16px; padding: 2px 0 6px; font-size: 12px; color: var(--muted); }
+.trades li { grid-template-columns: 52px minmax(0, 1fr) auto; }
+.trade-who { min-width: 0; }
+.trade-owner { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-decoration: none; font-weight: 500; }
+.trade-owner:hover { color: var(--accent); text-decoration: underline; }
+.trade-role, .trade-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-size: 11px; }
+.trade-amt { text-align: right; }
 .setup-note { padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); font-size: 13px; line-height: 1.5; }
 .setup-note p { margin: 0 0 6px; }
 .setup-note p:last-child { margin: 0; }

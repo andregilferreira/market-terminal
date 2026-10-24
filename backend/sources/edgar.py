@@ -7,6 +7,7 @@ Only US-GAAP filers in USD are covered; foreign IFRS filers get a profile and fi
 
 import threading
 import time
+import xml.etree.ElementTree as ET
 from datetime import date
 
 import httpx
@@ -21,6 +22,7 @@ COMPANY_URL = "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={c
 
 MIN_INTERVAL = 0.12  # seconds between requests, keeps us under the 10/second limit
 FILING_FORMS = ("10-K", "10-Q", "8-K", "20-F", "6-K", "40-F", "10-K/A", "10-Q/A")
+INSIDER_FILINGS = 40  # Form 4 filings kept from the submissions feed
 ANNUAL_PERIODS = 6
 QUARTERLY_PERIODS = 8
 
@@ -43,6 +45,9 @@ FORM_NAMES = {"10-K": "Annual report", "10-Q": "Quarterly report", "8-K": "Curre
 EIGHT_K_ITEMS = {"1.01": "Material agreement", "2.01": "Acquisition or disposal", "2.02": "Earnings release",
                  "5.02": "Executive or board change", "5.07": "Shareholder vote", "7.01": "Reg FD disclosure",
                  "8.01": "Other events"}
+# Form 4 transaction codes (the common ones; anything else shows its letter).
+INSIDER_CODES = {"P": "Buy", "S": "Sale", "A": "Award", "M": "Option exercise", "F": "Tax withholding",
+                 "G": "Gift", "C": "Conversion", "X": "Option exercise", "D": "Disposed to issuer"}
 
 
 class EdgarUnavailable(Exception):
@@ -61,7 +66,8 @@ _lock = threading.Lock()
 _last_request = 0.0
 
 
-def _get(url: str) -> dict:
+def _request(url: str) -> httpx.Response | None:
+    """The response, or None on a 404."""
     global _last_request
     if not config.SEC_USER_AGENT:
         raise EdgarUnavailable("Add SEC_USER_AGENT (app name + contact email) to .env to see fundamentals")
@@ -75,10 +81,15 @@ def _get(url: str) -> dict:
     except httpx.HTTPError as exc:
         raise EdgarError(f"SEC request failed: {exc}") from exc
     if response.status_code == 404:
-        return {}
+        return None
     if response.status_code != 200:
         raise EdgarError(f"SEC returned HTTP {response.status_code}")
-    return response.json()
+    return response
+
+
+def _get(url: str) -> dict:
+    response = _request(url)
+    return response.json() if response else {}
 
 
 def ticker_to_cik(symbol: str) -> int | None:
@@ -98,7 +109,7 @@ def _cik_or_raise(symbol: str) -> int:
 
 
 def _submissions(cik: int) -> dict:
-    """{profile, filings} from the submissions feed, cached for a day."""
+    """{profile, filings, insider_filings} from the submissions feed, cached for a day."""
 
     def fetch():
         s = _get(SUBMISSIONS_URL.format(cik=cik))
@@ -115,9 +126,18 @@ def _submissions(cik: int) -> dict:
             "url": COMPANY_URL.format(cik=cik),
         }
         recent = s.get("filings", {}).get("recent", {})
-        filings = []
+        filings, insider_filings = [], []
         for i, form in enumerate(recent.get("form", [])):
-            if form not in FILING_FORMS:
+            if form == "4" and len(insider_filings) < INSIDER_FILINGS:
+                accession = recent["accessionNumber"][i].replace("-", "")
+                document = recent["primaryDocument"][i]
+                insider_filings.append({
+                    "filed": recent["filingDate"][i],
+                    # primaryDocument points at the rendered page (xslF345X06/form4.xml); the raw XML has no prefix
+                    "xml": FILING_URL.format(cik=cik, accession=accession, document=document.split("/")[-1]),
+                    "url": FILING_URL.format(cik=cik, accession=accession, document=document),
+                })
+            if form not in FILING_FORMS or len(filings) >= 100:
                 continue
             items = [x.strip() for x in (recent["items"][i] or "").split(",") if x.strip()]
             filings.append({
@@ -130,11 +150,9 @@ def _submissions(cik: int) -> dict:
                 "url": FILING_URL.format(cik=cik, accession=recent["accessionNumber"][i].replace("-", ""),
                                          document=recent["primaryDocument"][i]),
             })
-            if len(filings) >= 100:
-                break
-        return {"profile": profile, "filings": filings}
+        return {"profile": profile, "filings": filings, "insider_filings": insider_filings}
 
-    return cache.remember(f"edgar:submissions:{cik}", cache.TTL_DAILY, fetch)
+    return cache.remember(f"edgar:submissions:v2:{cik}", cache.TTL_DAILY, fetch)
 
 
 def _days(start: str, end: str) -> int:
@@ -217,6 +235,71 @@ def get_filings(symbol: str, forms: tuple[str, ...] = FILING_FORMS, limit: int =
     """[{form, filed, period, description, url}] newest first, linking to sec.gov."""
     filings = _submissions(_cik_or_raise(symbol))["filings"]
     return [f for f in filings if f["form"] in forms][:limit]
+
+
+def _text(node: ET.Element | None, path: str) -> str:
+    found = node.find(path) if node is not None else None
+    return (found.text or "").strip() if found is not None else ""
+
+
+def _float(node: ET.Element, path: str) -> float | None:
+    try:
+        return float(_text(node, path))
+    except ValueError:
+        return None
+
+
+def _parse_form4(xml: str, filed: str, url: str) -> list[dict]:
+    """One row per common-stock transaction in a Form 4 (the derivative table is left out)."""
+    try:
+        root = ET.fromstring(xml)
+    except ET.ParseError:
+        return []
+    owners = root.findall("reportingOwner")
+    names = " & ".join(_text(o, "reportingOwnerId/rptOwnerName") for o in owners)
+    rel = owners[0].find("reportingOwnerRelationship") if owners else None
+    roles = [_text(rel, "officerTitle") if _text(rel, "isOfficer") in ("1", "true") else "",
+             "Director" if _text(rel, "isDirector") in ("1", "true") else "",
+             "10% owner" if _text(rel, "isTenPercentOwner") in ("1", "true") else ""]
+    role = ", ".join(r for r in roles if r) or "Other"
+    rows = []
+    for t in root.findall("nonDerivativeTable/nonDerivativeTransaction"):
+        code = _text(t, "transactionCoding/transactionCode")
+        shares = _float(t, "transactionAmounts/transactionShares/value")
+        price = _float(t, "transactionAmounts/transactionPricePerShare/value")
+        rows.append({
+            "date": _text(t, "transactionDate/value") or filed,
+            "filed": filed,
+            "owner": names,
+            "role": role,
+            "code": code,
+            "type": INSIDER_CODES.get(code, code),
+            "acquired": _text(t, "transactionAmounts/transactionAcquiredDisposedCode/value") == "A",
+            "shares": shares,
+            "price": price or None,  # awards and gifts report 0
+            "value": round(shares * price, 2) if shares and price else None,
+            "owned_after": _float(t, "postTransactionAmounts/sharesOwnedFollowingTransaction/value"),
+            "url": url,
+        })
+    return rows
+
+
+def get_insider_trades(symbol: str, limit: int = 20) -> list[dict]:
+    """Transactions from the latest `limit` Form 4 filings, newest first:
+    [{date, filed, owner, role, code, type, acquired, shares, price, value, owned_after, url}]."""
+    cik = _cik_or_raise(symbol)
+    filings = _submissions(cik)["insider_filings"][:limit]
+
+    def fetch():
+        rows = []
+        for f in filings:
+            def parse(f=f):
+                response = _request(f["xml"])
+                return _parse_form4(response.text, f["filed"], f["url"]) if response else []
+            rows += cache.remember(f"edgar:form4:{f['xml']}", cache.TTL_FOREVER, parse)  # filings never change
+        return sorted(rows, key=lambda r: (r["date"], r["filed"]), reverse=True)
+
+    return cache.remember(f"edgar:insiders:{cik}:{limit}", cache.TTL_DAILY, fetch)
 
 
 def get_filing_text(url: str, max_chars: int = 200_000) -> str:
