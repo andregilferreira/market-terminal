@@ -21,7 +21,10 @@ draws MA20/50/200 on the main chart and RSI in a second chart below it, synced b
 padded with whitespace points). Toggles are saved in `bba.indicators`. **Insider trading**: the Fundamentals tab is now
 **Company** with sub-views `Financials · Earnings · Ownership · Options` (`COMPANY_VIEWS`/`COMPANY_RENDER` in `app.js`,
 `bba.company.view`; Earnings and Options say "Coming soon" until their step). Ownership shows Form 4 trades from
-`edgar.get_insider_trades` via `/api/insiders/{symbol}` (command `INS`).
+`edgar.get_insider_trades` via `/api/insiders/{symbol}` (command `INS`). **Portfolio tracker**: the left panel switches
+between `Watchlist · Portfolio · Heatmap` (`bba.leftView`, command `PORT`; Heatmap is a placeholder until its step).
+Holdings live in `bba.portfolio` as `{symbol, shares, cost}`; `refreshQuotes` fetches every left-panel symbol in one
+`/api/quotes` call. No FX conversion: values stay in each symbol's own currency.
 
 ## Stack and commands
 

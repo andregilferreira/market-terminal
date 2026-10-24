@@ -26,9 +26,13 @@
 
   <main class="layout">
     <aside class="panel" id="watchlist">
-      <h2>Watchlist</h2>
-      <ul id="watchlist-items" class="watchlist"></ul>
-      <p class="hint" id="watchlist-empty" hidden>Search a ticker and press “+ Watchlist” to add it.</p>
+      <div class="panel-head" id="left-switch"></div>
+      <div class="left-view" data-view="watchlist">
+        <ul id="watchlist-items" class="watchlist"></ul>
+        <p class="hint" id="watchlist-empty" hidden>Search a ticker and press “+ Watchlist” to add it.</p>
+      </div>
+      <div class="left-view" data-view="portfolio" id="portfolio" hidden></div>
+      <div class="left-view" data-view="heatmap" hidden><p class="hint">Heatmap coming soon.</p></div>
     </aside>
 
     <section class="panel" id="chart-panel">

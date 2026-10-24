@@ -33,6 +33,8 @@
     quotes: {},  // symbol -> latest quote from /api/quotes or /api/quote
     pendingName: "",  // name from search/watchlist, shown until the quote arrives
     indicators: load("indicators", {}),  // {ma20, ma50, ma200, rsi} toggles
+    portfolio: load("portfolio", []),  // [{symbol, shares, cost}], cost = average price paid per share
+    leftView: load("leftView", "watchlist"),  // watchlist | portfolio | heatmap
   };
 
   // ---- Formatting ----
@@ -180,6 +182,7 @@
     INS: { label: "Insider trades", symbol: true, run: (s) => openCompany("ownership", s) },
     CAL: { label: "Economic calendar", run: () => showTab("calendar") },
     ECO: { label: "Macro", run: () => showTab("macro") },
+    PORT: { label: "Portfolio", run: () => setLeftView("portfolio") },
     HELP: { label: "List commands", run: () => showHelp() },
   };
   COMMANDS["?"] = COMMANDS.HELP;
@@ -247,7 +250,7 @@
     save("watchlist", state.watchlist);
     renderWatchlist();
     renderQuoteHeader();
-    refreshWatchlist();
+    refreshQuotes();
   }
   function renderWatchlist() {
     const list = $("watchlist-items");
@@ -275,15 +278,154 @@
       list.append(li);
     });
   }
-  async function refreshWatchlist() {
-    if (!state.watchlist.length) return;
+  // One batched request for every symbol the left panel shows.
+  async function refreshQuotes() {
+    const symbols = [...new Set([...state.watchlist, ...state.portfolio].map((x) => x.symbol))];
+    if (!symbols.length) return;
     try {
-      const quotes = await Api.quotes(state.watchlist.map((w) => w.symbol));
+      const quotes = await Api.quotes(symbols);
       quotes.forEach((q) => { state.quotes[q.symbol] = { ...state.quotes[q.symbol], ...q }; });
       renderWatchlist();
+      renderPortfolio();
     } catch (e) {
-      console.warn("Watchlist refresh failed:", e);
+      console.warn("Quote refresh failed:", e);
     }
+  }
+
+  // ---- Left panel: Watchlist · Portfolio · Heatmap ----
+  const LEFT_VIEWS = [["watchlist", "Watchlist"], ["portfolio", "Portfolio"], ["heatmap", "Heatmap"]];
+
+  function setLeftView(view) {
+    state.leftView = LEFT_VIEWS.some(([key]) => key === view) ? view : "watchlist";
+    save("leftView", state.leftView);
+    $("left-switch").replaceChildren(segmented(LEFT_VIEWS, state.leftView, setLeftView));
+    document.querySelectorAll(".left-view").forEach((v) => { v.hidden = v.dataset.view !== state.leftView; });
+  }
+
+  // ---- Portfolio ----
+  const money = (v) => v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const signed = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + money(Math.abs(v));
+  const signedPct = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2) + "%";
+
+  // Each holding valued at the latest quote; holdings without a quote yet are left out of the totals.
+  function portfolioRows() {
+    const rows = state.portfolio.map((h) => {
+      const q = state.quotes[h.symbol];
+      if (!q || q.price === null || q.price === undefined) return { ...h, priced: false };
+      const value = h.shares * q.price, paid = h.shares * h.cost;
+      return { ...h, priced: true, price: q.price, value, paid, day: h.shares * (q.change || 0),
+               dayPct: q.change_pct || 0, total: value - paid, totalPct: paid ? (value / paid - 1) * 100 : 0 };
+    });
+    const priced = rows.filter((r) => r.priced);
+    const sum = (key) => priced.reduce((s, r) => s + r[key], 0);
+    const totals = { value: sum("value"), paid: sum("paid"), day: sum("day"), missing: rows.length - priced.length };
+    totals.total = totals.value - totals.paid;
+    totals.totalPct = totals.paid ? (totals.total / totals.paid) * 100 : 0;
+    totals.dayPct = totals.value - totals.day ? (totals.day / (totals.value - totals.day)) * 100 : 0;
+    rows.forEach((r) => { if (r.priced) r.weight = totals.value ? (r.value / totals.value) * 100 : 0; });
+    return { rows: rows.sort((a, b) => (b.value || 0) - (a.value || 0)), totals };
+  }
+
+  function holdingForm(editing) {
+    const form = el("form", "holding-form");
+    const field = (name, placeholder, value, attrs = {}) => {
+      const input = el("input");
+      Object.assign(input, { name, placeholder, value: value ?? "", autocomplete: "off", spellcheck: false, ...attrs });
+      input.setAttribute("aria-label", placeholder);
+      return input;
+    };
+    const num = { type: "number", min: "0", step: "any" };
+    form.append(field("symbol", "Symbol", editing && editing.symbol, { required: true }),
+                field("shares", "Qty", editing && editing.shares, { ...num, required: true }),
+                field("cost", "Cost", editing && editing.cost, { ...num, required: true }),
+                el("button", "btn", editing ? "Save" : "Add"));
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const symbol = form.symbol.value.trim().toUpperCase();
+      const shares = Number(form.shares.value), cost = Number(form.cost.value);
+      if (!symbol || !(shares > 0) || !(cost >= 0)) return;
+      const holding = { symbol, shares, cost };
+      const i = state.portfolio.findIndex((h) => h.symbol === symbol);
+      if (i >= 0) state.portfolio[i] = holding;  // adding a symbol again replaces it
+      else state.portfolio.push(holding);
+      savePortfolio();
+      refreshQuotes();
+    });
+    return form;
+  }
+
+  function savePortfolio() {
+    save("portfolio", state.portfolio);
+    renderPortfolio();
+  }
+
+  function renderPortfolio(editing) {
+    const box = $("portfolio");
+    const plMode = load("portfolio.pl", "total");
+    const { rows, totals } = portfolioRows();
+    const children = [];
+
+    if (rows.length) {
+      const sum = el("div", "pf-totals");
+      const stat = (label, value, cls) => {
+        const s = el("div", "pf-stat");
+        s.append(el("span", "", label), el("b", "num " + (cls || ""), value));
+        return s;
+      };
+      sum.append(stat("Value", money(totals.value)),
+                 stat("Today", signed(totals.day) + " (" + signedPct(totals.dayPct) + ")", dirClass(totals.day)),
+                 stat("Total", signed(totals.total) + " (" + signedPct(totals.totalPct) + ")", dirClass(totals.total)));
+      const bar = el("div", "pf-bar");
+      bar.append(segmented([["total", "Total P/L"], ["day", "Today"]], plMode, (m) => {
+        save("portfolio.pl", m);
+        renderPortfolio();
+      }));
+      children.push(sum, bar);
+
+      const list = el("ul", "watchlist pf-list");
+      rows.forEach((r) => {
+        const li = el("li", r.symbol === state.symbol ? "active" : "");
+        li.tabIndex = 0;
+        const pl = plMode === "day" ? [r.day, r.dayPct] : [r.total, r.totalPct];
+        const sym = el("span", "sym", r.symbol);
+        if (r.priced) sym.append(el("span", "pf-weight num", r.weight.toFixed(0) + "%"));
+        li.append(
+          sym,
+          el("span", "price num", r.priced ? money(r.value) : "–"),
+          el("span", "name num", shares(r.shares) + " sh"),
+          el("span", "chg num " + (r.priced ? dirClass(pl[0]) : ""), r.priced ? signed(pl[0]) + " (" + signedPct(pl[1]) + ")" : ""),
+        );
+        if (r.priced) {
+          li.title = r.symbol + ": " + shares(r.shares) + " shares at " + money(r.cost) + ", now " + money(r.price) + ", today " + signed(r.day) + ", total " + signed(r.total) +
+                     ", " + r.weight.toFixed(1) + "% of the portfolio";
+        }
+        const actions = el("span", "pf-actions");
+        const edit = el("button", "remove", "✎");
+        edit.title = "Edit " + r.symbol;
+        edit.addEventListener("click", (e) => { e.stopPropagation(); renderPortfolio(r); });
+        const remove = el("button", "remove", "×");
+        remove.title = "Remove " + r.symbol;
+        remove.addEventListener("click", (e) => {
+          e.stopPropagation();
+          state.portfolio = state.portfolio.filter((h) => h.symbol !== r.symbol);
+          savePortfolio();
+        });
+        actions.append(edit, remove);
+        li.append(actions);
+        li.addEventListener("click", () => selectSymbol(r.symbol));
+        li.addEventListener("keydown", (e) => { if (e.key === "Enter") selectSymbol(r.symbol); });
+        list.append(li);
+      });
+      children.push(list);
+    } else {
+      children.push(el("p", "hint", "Add a holding below: symbol, number of shares (Qty) and the average price you paid per share (Cost)."));
+    }
+
+    children.push(holdingForm(editing));
+    const note = "Values are in each symbol's own currency and are added as-is (no FX conversion).";
+    children.push(el("p", "pf-note", totals.missing ? note + " " + totals.missing + " without a price yet." : note));
+    box.replaceChildren(...children);
+    if (editing) box.querySelector(".holding-form [name=shares]").focus();
   }
 
   // ---- Snapshot strip ----
@@ -449,6 +591,7 @@
     quoteError = null;
     renderQuoteHeader();
     renderWatchlist();
+    renderPortfolio();
     refreshQuote();
     loadHistory();
     // News (ticker toggle) and the Company tab follow the selected symbol.
@@ -905,16 +1048,17 @@
   if (!RANGES.includes(state.range)) state.range = "6M";
   renderRanges();
   renderIndicators();
+  setLeftView(state.leftView);
   renderWatchlist();
   selectSymbol(state.symbol);
   showTab(currentTab);
   started = true;
-  refreshWatchlist();
+  refreshQuotes();
   refreshSnapshot();
 
   setInterval(() => {
     if (document.hidden) return;
-    refreshWatchlist();
+    refreshQuotes();
     refreshSnapshot();
     refreshQuote();
   }, REFRESH_MS);
