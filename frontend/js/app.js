@@ -182,7 +182,8 @@
     ERN: { label: "Earnings", symbol: true, run: (s) => openCompany("earnings", s) },
     DVD: { label: "Dividends", symbol: true, run: (s) => openCompany("earnings", s, "dividends") },
     ANR: { label: "Analyst ratings", symbol: true, run: (s) => openCompany("earnings", s, "analysts") },
-    INS: { label: "Insider trades", symbol: true, run: (s) => openCompany("ownership", s) },
+    INS: { label: "Insider trades", symbol: true, run: (s) => openCompany("ownership", s, "insiders") },
+    HDS: { label: "Big investors", symbol: true, run: (s) => openCompany("ownership", s, "holders") },
     CAL: { label: "Economic calendar", run: () => showTab("calendar") },
     ECO: { label: "Macro", run: () => showTab("macro") },
     PORT: { label: "Portfolio", run: () => setLeftView("portfolio") },
@@ -990,28 +991,34 @@
   async function renderOwnership(body, seq, bar) {
     const symbol = state.symbol;
     const showAll = load("insiders.all", false);
-    const ALL = "Awards, exercises, tax";
-    bar.append(chipRow("Include", [ALL], showAll ? [ALL] : [], (sel) => {
-      save("insiders.all", sel.length > 0);
-      showTab("company");
-    }));
     body.replaceChildren(bar, el("p", "muted", "Loading…"));
-    let trades;
-    try {
-      trades = await Api.insiders(symbol);
-    } catch (e) {
-      if (!stale(seq)) body.lastChild.textContent = secError(e, symbol, "Insider trades");
-      return;
-    }
+    const [ins, hds] = await Promise.allSettled([Api.insiders(symbol), Api.holders(symbol)]);
     if (stale(seq)) return;
     body.lastChild.remove();
+    renderHolders(body, hds, symbol);
+    body.append(section("insiders", "Insider trades"));
+    if (ins.status === "fulfilled") {
+      const ALL = "Awards, exercises, tax";
+      const filter = chipRow("Include", [ALL], showAll ? [ALL] : [], (sel) => {
+        save("insiders.all", sel.length > 0);
+        pendingSection = "insiders";  // stay on this section after the re-render
+        showTab("company");
+      });
+      filter.classList.add("insider-filter");
+      body.append(filter);
+      renderInsiders(body, ins.value, showAll);
+    }
+    else body.append(el("p", "muted", secError(ins.reason, symbol, "Insider trades")));
+    scrollToPending();
+  }
 
+  function renderInsiders(body, trades, showAll) {
     const ofCode = (code) => trades.filter((t) => t.code === code);
     const total = (code) => ofCode(code).reduce((sum, t) => sum + (t.value || 0), 0);
     const summary = el("div", "trade-summary num");
     summary.append(el("span", "", "Buys " + usd.format(total("P")) + " (" + ofCode("P").length + ")"),
                    el("span", "", "Sales " + usd.format(total("S")) + " (" + ofCode("S").length + ")"));
-    body.append(el("h3", "fund-section", "Insider trades"), summary);
+    body.append(summary);
 
     const shown = showAll ? trades : trades.filter((t) => MARKET_TRADES.includes(t.code));
     if (shown.length) {
@@ -1025,6 +1032,55 @@
     const since = trades.length ? " since " + fmtDay(trades[trades.length - 1].date) : "";
     body.append(el("p", "source-note", "Source: the latest 20 SEC Form 4 filings" + since + ". Common stock only; " +
                                        "options and other derivatives are left out. Click a name to open the filing."));
+  }
+
+  // ---- Ownership: big investors (Yahoo, from 13F and fund filings) ----
+  const HOLDER_VIEWS = [["institutions", "Institutions"], ["funds", "Funds"]];
+
+  function holderRow(h, currency) {
+    const li = el("li");
+    const who = el("div", "trade-who");
+    who.append(el("div", "trade-owner", h.holder),
+               el("div", "trade-role num", (h.shares === null ? "–" : fmtCompact(h.shares)) + " shares · as of " +
+                                           fmtDay(h.reported)));
+    const amount = el("div", "trade-amt num");
+    amount.append(el("div", "", fmtMoney(h.value, currency, true)),
+                  el("div", "trade-sub", h.change_pct === null ? "" : signedNum(h.change_pct, 1) + "% vs prior"));
+    li.append(el("span", "filing-date num", h.pct_held === null ? "–" : h.pct_held.toFixed(2) + "%"), who, amount);
+    return li;
+  }
+
+  function renderHolders(body, result, symbol) {
+    body.append(section("holders", "Big investors"));
+    if (result.status === "rejected") {
+      body.append(el("p", "muted", result.reason.status === 404
+        ? "Holder data covers company stocks, and " + symbol + " isn't one." : "Holder data unavailable right now."));
+      return;
+    }
+    const { summary, currency } = result.value;
+    if (summary) {
+      const parts = [summary.institutions_pct !== null && "Institutions hold " + summary.institutions_pct.toFixed(1) + "%" +
+                       (summary.institutions_count ? " (" + summary.institutions_count.toLocaleString("en-US") + " holders)" : ""),
+                     summary.insiders_pct !== null && "Insiders " + summary.insiders_pct.toFixed(1) + "%"];
+      body.append(el("div", "trade-summary num", parts.filter(Boolean).join(" · ")));
+    }
+    const view = HOLDER_VIEWS.some(([k]) => k === load("holders.view")) ? load("holders.view") : "institutions";
+    const list = el("ul", "filings trades holders");
+    const fill = (v) => {
+      const rows = result.value[v];
+      list.replaceChildren(...rows.map((h) => holderRow(h, currency)));
+      if (!rows.length) list.append(el("li", "muted", "No data."));
+    };
+    const pick = el("div", "holders-switch");
+    const draw = (v) => {
+      save("holders.view", v);
+      pick.replaceChildren(segmented(HOLDER_VIEWS, v, draw));
+      fill(v);
+    };
+    draw(view);
+    body.append(pick, list,
+                el("p", "source-note", "Source: Yahoo Finance, from the latest 13F and fund filings, so dates differ per " +
+                                       "holder and can be months old. Top 10 shown; % is the share of all stock."));
   }
 
   // ---- Earnings: next date, EPS vs estimates, dividends, analyst ratings (Yahoo) ----
@@ -1041,6 +1097,12 @@
   function daysUntil(iso) {
     const days = Math.round((new Date(iso + "T00:00:00") - new Date().setHours(0, 0, 0, 0)) / 86400000);
     return days === 0 ? "today" : days === 1 ? "tomorrow" : days > 0 ? "in " + days + " days" : "";
+  }
+  function scrollToPending() {
+    if (!pendingSection) return;
+    const target = $("sec-" + pendingSection);
+    pendingSection = null;
+    if (target) target.scrollIntoView({ block: "start" });
   }
   function section(id, title) {
     const h = el("h3", "fund-section", title);
@@ -1211,11 +1273,7 @@
 
     body.append(el("p", "source-note", "Source: Yahoo Finance (unofficial, may be delayed or incomplete). " +
                                        "EPS is as reported by Yahoo and can differ from GAAP EPS in the Financials view."));
-    if (pendingSection) {
-      const target = $("sec-" + pendingSection);
-      pendingSection = null;
-      if (target) target.scrollIntoView({ block: "start" });
-    }
+    scrollToPending();
   }
 
   // ---- Company tab: Financials · Earnings · Ownership · Options ----

@@ -154,3 +154,36 @@ def get_analysts(symbol: str) -> dict:
         return _finish(symbol, result, bool(found), errors)
 
     return _remember(f"analysts:{symbol}", fetch, lambda r: r["counts"] and r["targets"])
+
+
+def _holder_list(frame) -> list[dict]:
+    """Yahoo's top-10 holders, largest first (Yahoo doesn't always sort them)."""
+    rows = [{"holder": r.get("Holder"), "reported": _day(r.get("Date Reported")), "shares": _num(r.get("Shares")),
+             "pct_held": None if (p := _num(r.get("pctHeld"))) is None else p * 100, "value": _num(r.get("Value")),
+             "change_pct": None if (c := _num(r.get("pctChange"))) is None else c * 100}
+            for _, r in frame.iterrows() if r.get("Holder")]
+    return sorted(rows, key=lambda r: r["shares"] or 0, reverse=True)
+
+
+def get_holders(symbol: str) -> dict:
+    """Ownership split (insiders vs institutions) and the largest institutional and fund holders."""
+    symbol = symbol.strip().upper()
+
+    def fetch():
+        ticker = yf.Ticker(symbol)
+        errors = []
+        major = _read(errors, lambda: ticker.major_holders, pd.DataFrame())
+        values = {k: _num(v) for k, v in major["Value"].items()} if "Value" in major else {}
+        pct = lambda key: None if values.get(key) is None else values[key] * 100
+        summary = {"insiders_pct": pct("insidersPercentHeld"), "institutions_pct": pct("institutionsPercentHeld"),
+                   "institutions_float_pct": pct("institutionsFloatPercentHeld"),
+                   "institutions_count": int(n) if (n := values.get("institutionsCount")) else None}
+        info = _read(errors, ticker.get_info, {})
+        result = {"symbol": symbol, "currency": info.get("currency"),
+                  "summary": summary if any(v is not None for v in summary.values()) else None,
+                  "institutions": _holder_list(_read(errors, lambda: ticker.institutional_holders, pd.DataFrame())),
+                  "funds": _holder_list(_read(errors, lambda: ticker.mutualfund_holders, pd.DataFrame()))}
+        found = result["summary"] or result["institutions"] or result["funds"]
+        return _finish(symbol, result, bool(found), errors)
+
+    return _remember(f"holders:{symbol}", fetch, lambda r: r["summary"] and r["institutions"])

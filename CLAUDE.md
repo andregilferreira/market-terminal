@@ -4,36 +4,20 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project status
 
-Bloomberg-style market terminal. The full build plan is in `docs/PLAN.md`; future feature ideas are in `docs/IDEAS.md`. **Phase 1 (markets core) is done**:
-`cache.py`, `sources/market.py`, the `/api/quote|quotes|history|search|snapshot` routes, and the search, watchlist,
-quote header, chart and market strip in the frontend. **Phase 2 (news, calendar, macro) is done**: `news.py`,
-`calendar.py`, `macro.py`, the `/api/news[/{symbol}]`, `/api/calendar` and `/api/macro[/{id}]` routes, and the
-News, Calendar and Macro side tabs (`js/sparkline.js` draws the macro charts). **Phase 3 (fundamentals) is done**:
-`edgar.py`, the `/api/fundamentals/{symbol}` and `/api/filings/{symbol}` routes, and what is now the Company tab's
-Financials view.
-`ai.py` and `edgar.get_filing_text` are still stubs. **Phase 4 (AI research with Claude) is on hold: the user does not want to request an Anthropic API key.** Ask before starting it.
-Build phases in order and finish one before starting the next.
+Bloomberg-style market terminal. The build plan is in `docs/PLAN.md`; Phases 1–3 are done. **Phase 4 (AI research
+with Claude) is on hold: the user does not want to request an Anthropic API key.** Ask before starting it (`ai.py` and
+`edgar.get_filing_text` are still stubs). Build phases in order and finish one before starting the next.
 
-**IDEAS.md features** are being built one at a time, in the order given in `docs/IDEAS.md`. Done so far: the **command
-bar** (the `COMMANDS` table in `app.js`; the search box also accepts `AAPL FA`, `NVDA GP 1Y`, `CAL`, `?`). New views
-register their command codes in `COMMANDS`. **Technical indicators** (`js/indicators.js`: SMA and Wilder RSI; `chart.js`
-draws MA20/50/200 on the main chart and RSI in a second chart below it, synced by logical range; that's why line data is
-padded with whitespace points). Toggles are saved in `bba.indicators`. **Insider trading**: the Fundamentals tab is now
-**Company** with sub-views `Financials · Earnings · Ownership · Options` (`COMPANY_VIEWS`/`COMPANY_RENDER` in `app.js`,
-`bba.company.view`; Options says "Coming soon" until its step). Ownership shows Form 4 trades from
-`edgar.get_insider_trades` via `/api/insiders/{symbol}` (command `INS`). **Portfolio tracker**: the left panel switches
-between `Watchlist · Portfolio · Heatmap` (`bba.leftView`, command `PORT`; Heatmap is a placeholder until its step).
-Holdings live in `bba.portfolio` as `{symbol, shares, cost}`; `refreshQuotes` fetches every left-panel symbol in one
-`/api/quotes` call. No FX conversion: values stay in each symbol's own currency. **Earnings & analyst ratings**: `sources/company.py`
-(yfinance) behind `/api/earnings/{symbol}` (next date and estimates, last 8 quarters of EPS vs estimate, dividends) and
-`/api/analysts/{symbol}` (buy/hold/sell counts vs last month, price targets, upgrades/downgrades), shown in the Company
-tab's Earnings view. Commands `ERN`, `DVD` and `ANR` (the last two scroll to their section via `pendingSection`).
+After Phase 3, features from `docs/IDEAS.md` are built one at a time in its order, one commit each; it marks what's
+done. New views register their command codes in the `COMMANDS` table in `app.js`. Indicator line data in `chart.js` is
+padded with whitespace points so the price and RSI charts stay synced by logical range. Portfolio values stay in each
+symbol's own currency (no FX conversion). Ownership loads holders and insider trades separately, so non-SEC stocks (e.g. SAP.DE) still show
+holders. `scrollToPending()` lets commands such as `DVD`, `ANR` and `HDS` jump to a section once it has rendered.
 
 ## Stack and commands
 
 - Backend: Python 3.14, FastAPI (`backend/`). Frontend: plain HTML/CSS/JS with no build step (`frontend/`),
   served by the backend, using classic `<script>` tags and globals (`Api`, `PriceChart`).
-- Setup: `python -m venv .venv`, `pip install -r requirements.txt`, copy `.env.example` to `.env`.
 - Run: `python -m uvicorn backend.main:app --reload`, then open http://localhost:8000.
 - Tests: `python -m pytest` (`tests/`). Mock all HTTP; tests must not hit real APIs. `tests/conftest.py` gives
   each test its own temporary cache database.
@@ -43,8 +27,6 @@ tab's Earnings view. Commands `ERN`, `DVD` and `ANR` (the last two scroll to the
 
 - `backend/main.py`: routes under `/api/*`; the frontend is mounted last at `/`.
 - `backend/sources/*.py`: one module per data source; each external API is only called from its own module.
-  `market.py` and `company.py` (yfinance), `news.py` (yfinance + RSS), `calendar.py` (Forex Factory), `macro.py` (FRED),
-  `edgar.py` (SEC), `ai.py` (Claude).
 - `backend/cache.py`: SQLite TTL cache; every source call goes through it.
 - `frontend/js/api.js` (fetch wrappers), `chart.js` (Lightweight Charts), `app.js` (UI; localStorage `bba.*`).
 

@@ -141,6 +141,11 @@ def analysts(symbol: str) -> dict:
     return company.get_analysts(symbol)
 
 
+@app.get("/api/holders/{symbol}")
+def holders(symbol: str) -> dict:
+    return company.get_holders(symbol)
+
+
 # TODO Phase 4: POST /api/research/news, POST /api/research/filing
 
 # Mounted last so /api/* routes take priority.

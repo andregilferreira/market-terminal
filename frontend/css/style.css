@@ -446,7 +446,10 @@ button, input, select { font: inherit; color: inherit; }
 .trade-owner:hover { color: var(--accent); text-decoration: underline; }
 .trade-role, .trade-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-size: 11px; }
 .trade-amt { text-align: right; }
-.fund-section { scroll-margin-top: 56px; }  /* DVD/ANR jumps land below the sticky toolbar */
+.fund-section { scroll-margin-top: 56px; }
+.holders-switch { padding: 2px 0 6px; }
+.insider-filter { padding: 2px 0 6px; }
+.holders li { grid-template-columns: 52px minmax(0, 1fr) auto; }  /* DVD/ANR jumps land below the sticky toolbar */
 .eps-table { margin-top: 8px; }
 .eps-table li { grid-template-columns: minmax(0, 1fr) repeat(3, 72px); }
 .eps-table li > :not(:first-child) { text-align: right; }

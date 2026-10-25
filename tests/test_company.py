@@ -89,6 +89,32 @@ class FakeTicker:
                              "FromGrade": ["Hold", "Buy"], "Action": ["reit", "down"],
                              "currentPriceTarget": [0.0, 330.0], "priorPriceTarget": [0.0, 370.0]}, index=idx)
 
+    @property
+    def major_holders(self):
+        self._check()
+        if not self.full:
+            return pd.DataFrame()
+        return pd.DataFrame({"Value": [0.0165, 0.6635, 0.6746, 7707.0]},
+                            index=pd.Index(["insidersPercentHeld", "institutionsPercentHeld",
+                                            "institutionsFloatPercentHeld", "institutionsCount"], name="Breakdown"))
+
+    def _holders(self, names, shares):
+        self._check()
+        if not self.full:
+            return pd.DataFrame()
+        return pd.DataFrame({"Date Reported": pd.to_datetime(["2026-06-30"] * len(names)), "Holder": names,
+                             "pctHeld": [s / 1.46e10 for s in shares], "Shares": shares,
+                             "Value": [s * 350 for s in shares], "pctChange": [0.016, -0.0131][:len(names)]})
+
+    @property
+    def institutional_holders(self):
+        # Yahoo doesn't always sort by size.
+        return self._holders(["Vanguard", "Blackrock Inc."], [959107911, 1162996939])
+
+    @property
+    def mutualfund_holders(self):
+        return self._holders(["Vanguard 500 Index Fund"], [380610709])
+
 
 @pytest.fixture(autouse=True)
 def yahoo(monkeypatch):
@@ -155,3 +181,22 @@ def test_partial_results_expire_sooner(monkeypatch):
     monkeypatch.setattr(FakeTicker, "calendar", property(lambda self: {}))  # Yahoo silently returned nothing
     assert company.get_earnings("AAPL")["history"]
     assert ttls == [company.cache.TTL_DAILY, company.TTL_PARTIAL]
+
+
+def test_holders():
+    h = company.get_holders("AAPL")
+    assert h["currency"] == "USD"
+    assert h["summary"] == {"insiders_pct": pytest.approx(1.65), "institutions_pct": pytest.approx(66.35),
+                            "institutions_float_pct": pytest.approx(67.46), "institutions_count": 7707}
+    first, second = h["institutions"]
+    assert first["holder"] == "Blackrock Inc." and second["holder"] == "Vanguard"  # largest first
+    assert first["reported"] == "2026-06-30" and first["change_pct"] == pytest.approx(-1.31)
+    assert first["pct_held"] == pytest.approx(7.97, abs=0.01)
+    assert [f["holder"] for f in h["funds"]] == ["Vanguard 500 Index Fund"]
+
+
+def test_holders_routes():
+    assert client.get("/api/holders/AAPL").json()["summary"]["institutions_count"] == 7707
+    assert client.get("/api/holders/BTC-USD").status_code == 404
+    FakeTicker.fail = True
+    assert client.get("/api/holders/MSFT").status_code == 502

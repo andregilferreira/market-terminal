@@ -2,13 +2,14 @@
 
 Features that need no paid key. They're built one at a time in the suggested order, with a commit after each. Done items are marked **(done)**.
 
-**Done:** command bar, technical indicators, insider trading, portfolio tracker, earnings & dividends + analyst ratings.
+**Done:** command bar, technical indicators, insider trading, portfolio tracker, earnings & dividends + analyst ratings, big investors.
 
 **Still to do, in this order** (one commit each):
 1. **(done)** **Earnings & dividends + analyst ratings**: new `backend/sources/company.py` (yfinance), `/api/earnings` and
    `/api/analysts`, shown in the Company tab's Earnings view. Commands `ERN`, `DVD`, `ANR`.
-2. **Big investors**: Yahoo holders data (not EDGAR 13F, which would mean scanning every fund's filings),
-   `/api/holders`, shown under the insider trades in Ownership. Command `HDS`.
+2. **(done)** **Big investors**: Yahoo holders data (not EDGAR 13F, which would mean scanning every fund's filings),
+   `/api/holders`, shown above the insider trades in Ownership (the summary matters more than a long trade list).
+   Command `HDS`.
 3. **Options chain**: `/api/options?expiry=`, with the expected move from the at-the-money straddle, in the Options
    view. Command `OMON`.
 4. **Yield curve**: new `treasury.py` (US Treasury daily rates, no key). Check first that Treasury answers a script
@@ -16,6 +17,30 @@ Features that need no paid key. They're built one at a time in the suggested ord
 5. **Compare chart**: up to 4 extra symbols as % change on the main chart (`bba.compare`). Command `COMP`.
 6. **Price alerts**: bell in the quote header, browser notification, list under the watchlist (`bba.alerts`). Command `ALRT`.
 7. **Market heatmap**: equal-size tiles in the left panel's Heatmap view. Command `HEAT`.
+8. **Live map + flights**: one shared map view for items 8–10 (Leaflet with OpenStreetMap tiles; pin the CDN version,
+   show the OSM attribution, and respect its tile usage policy), with Flights/Ships/Trains layer toggles. Flights come
+   from the OpenSky Network REST API (`/states/all`), anonymous with no key. Anonymous access gets about 400 credits a
+   day and 10-second resolution. Cost grows with area (1 credit for a small box, 4 for the whole world), so query only
+   the visible map bounds, cache server-side, and poll only while the map is open. Checked on 2026-10-25: it answers
+   script requests. Basic auth was dropped in March 2026 (OAuth2 client credentials only), if a free account is ever
+   wanted for more credits. New `sources/flights.py`, `/api/flights?bbox=`. Command `FLT`.
+9. **Ships**: worldwide AIS positions from aisstream.io, which needs a **free account and API key** (`AISSTREAM_API_KEY`
+   in `.env`). The user agreed (2026-10-25) to build it now and add the key later. Until then the layer shows setup
+   steps, like Macro does without FRED. aisstream is a WebSocket stream (reportedly one connection per key), not a
+   polling API, so the backend keeps one connection for the visible area and serves the latest positions. Meanwhile,
+   Finland's Digitraffic (`meri.digitraffic.fi/api/ais/v1/locations`, no key, Baltic only, send a `Digitraffic-User`
+   header) can fill in. New `sources/ships.py`, `/api/ships?bbox=`. Command `SHIP`.
+10. **Trains**: there's no free worldwide live-train source. The user chose (2026-10-25) to start with the free, no-key ones:
+    US/Canada via the unofficial Amtraker API (`api-v3.amtraker.com/v3/trains`: Amtrak, VIA Rail, Brightline) and
+    Finland via Digitraffic (`rata.digitraffic.fi/api/v1/train-locations/latest`, official, send a `Digitraffic-User`
+    header). Both answered script requests on 2026-10-25. **UK (note for later):** Network Rail's open data feeds
+    cover Great Britain but need a free registration, so they're not built until the user signs up. New
+    `sources/trains.py`, `/api/trains?bbox=`. Command `TRN`.
+11. **Beginner guide** (last, so it describes the finished app): a "Guide" button in the top bar opening a short
+    walkthrough for someone new: what each panel and tab shows, how to search and use the command bar, the watchlist and
+    portfolio, reading the chart and indicators, where the data comes from and how delayed it is, and which features
+    need a key (FRED, aisstream). It should also be reachable from the command bar (`GUIDE`) and offered once on first
+    visit (`bba.guideSeen`).
 
 ## Free data sources not used yet
 
@@ -24,7 +49,7 @@ Features that need no paid key. They're built one at a time in the suggested ord
 - **Analyst ratings (done)** (Yahoo Finance): buy, hold and sell counts, average price target, recent upgrades and downgrades.
 - **Options chain** (Yahoo Finance): calls and puts per expiry, plus the move the market expects.
 - **Yield curve** (US Treasury, free, no key): daily Treasury rates from 1 month to 30 years, flagging an inverted curve. Could fill part of the Macro tab before the FRED key arrives.
-- **Big investors** (SEC EDGAR, 13F): stakes held by large funds, from their quarterly holdings reports.
+- **Big investors (done)** (Yahoo Finance, from 13F and fund filings): stakes held by large institutions and funds.
 
 ## Features that run in the browser (no new data source)
 
@@ -39,3 +64,5 @@ Features that need no paid key. They're built one at a time in the suggested ord
 
 - **Phase 4: AI research notes** (Claude API, paid). The user doesn't want an Anthropic API key for now.
 - **FRED API key**: free, but the user still needs to request one. They'll do it at the end. Once it's in `.env`, restart the server.
+- **aisstream.io API key** (item 9, ships): free sign-up at aisstream.io; same procedure as FRED.
+- **Network Rail registration** (UK trains, item 10): free sign-up; not built until the user registers.

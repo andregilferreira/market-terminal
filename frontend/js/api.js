@@ -29,6 +29,7 @@ var Api = (function () {
     insiders: (symbol) => get("/api/insiders/" + enc(symbol)),
     earnings: (symbol) => get("/api/earnings/" + enc(symbol)),
     analysts: (symbol) => get("/api/analysts/" + enc(symbol)),
+    holders: (symbol) => get("/api/holders/" + enc(symbol)),
     // TODO Phase 4: researchNews(articles), researchFiling(symbol, url)
   };
 })();
