@@ -2,10 +2,10 @@
 
 Features that need no paid key. They're built one at a time in the suggested order, with a commit after each. Done items are marked **(done)**.
 
-**Done:** command bar, technical indicators, insider trading, portfolio tracker.
+**Done:** command bar, technical indicators, insider trading, portfolio tracker, earnings & dividends + analyst ratings.
 
 **Still to do, in this order** (one commit each):
-1. **Earnings & dividends + analyst ratings**: new `backend/sources/company.py` (yfinance), `/api/earnings` and
+1. **(done)** **Earnings & dividends + analyst ratings**: new `backend/sources/company.py` (yfinance), `/api/earnings` and
    `/api/analysts`, shown in the Company tab's Earnings view. Commands `ERN`, `DVD`, `ANR`.
 2. **Big investors**: Yahoo holders data (not EDGAR 13F, which would mean scanning every fund's filings),
    `/api/holders`, shown under the insider trades in Ownership. Command `HDS`.
@@ -20,8 +20,8 @@ Features that need no paid key. They're built one at a time in the suggested ord
 ## Free data sources not used yet
 
 - **Insider trading (done)** (SEC EDGAR, Form 4): recent purchases and sales by executives and directors, with share counts and prices. Reuses the Phase 3 EDGAR client.
-- **Earnings & dividends** (Yahoo Finance): next earnings date, past results against analyst estimates, dividend history and yield.
-- **Analyst ratings** (Yahoo Finance): buy, hold and sell counts, average price target, recent upgrades and downgrades.
+- **Earnings & dividends (done)** (Yahoo Finance): next earnings date, past results against analyst estimates, dividend history and yield.
+- **Analyst ratings (done)** (Yahoo Finance): buy, hold and sell counts, average price target, recent upgrades and downgrades.
 - **Options chain** (Yahoo Finance): calls and puts per expiry, plus the move the market expects.
 - **Yield curve** (US Treasury, free, no key): daily Treasury rates from 1 month to 30 years, flagging an inverted curve. Could fill part of the Macro tab before the FRED key arrives.
 - **Big investors** (SEC EDGAR, 13F): stakes held by large funds, from their quarterly holdings reports.

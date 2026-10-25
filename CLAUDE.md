@@ -20,11 +20,14 @@ register their command codes in `COMMANDS`. **Technical indicators** (`js/indica
 draws MA20/50/200 on the main chart and RSI in a second chart below it, synced by logical range; that's why line data is
 padded with whitespace points). Toggles are saved in `bba.indicators`. **Insider trading**: the Fundamentals tab is now
 **Company** with sub-views `Financials · Earnings · Ownership · Options` (`COMPANY_VIEWS`/`COMPANY_RENDER` in `app.js`,
-`bba.company.view`; Earnings and Options say "Coming soon" until their step). Ownership shows Form 4 trades from
+`bba.company.view`; Options says "Coming soon" until its step). Ownership shows Form 4 trades from
 `edgar.get_insider_trades` via `/api/insiders/{symbol}` (command `INS`). **Portfolio tracker**: the left panel switches
 between `Watchlist · Portfolio · Heatmap` (`bba.leftView`, command `PORT`; Heatmap is a placeholder until its step).
 Holdings live in `bba.portfolio` as `{symbol, shares, cost}`; `refreshQuotes` fetches every left-panel symbol in one
-`/api/quotes` call. No FX conversion: values stay in each symbol's own currency.
+`/api/quotes` call. No FX conversion: values stay in each symbol's own currency. **Earnings & analyst ratings**: `sources/company.py`
+(yfinance) behind `/api/earnings/{symbol}` (next date and estimates, last 8 quarters of EPS vs estimate, dividends) and
+`/api/analysts/{symbol}` (buy/hold/sell counts vs last month, price targets, upgrades/downgrades), shown in the Company
+tab's Earnings view. Commands `ERN`, `DVD` and `ANR` (the last two scroll to their section via `pendingSection`).
 
 ## Stack and commands
 
@@ -40,7 +43,7 @@ Holdings live in `bba.portfolio` as `{symbol, shares, cost}`; `refreshQuotes` fe
 
 - `backend/main.py`: routes under `/api/*`; the frontend is mounted last at `/`.
 - `backend/sources/*.py`: one module per data source; each external API is only called from its own module.
-  `market.py` (yfinance), `news.py` (yfinance + RSS), `calendar.py` (Forex Factory), `macro.py` (FRED),
+  `market.py` and `company.py` (yfinance), `news.py` (yfinance + RSS), `calendar.py` (Forex Factory), `macro.py` (FRED),
   `edgar.py` (SEC), `ai.py` (Claude).
 - `backend/cache.py`: SQLite TTL cache; every source call goes through it.
 - `frontend/js/api.js` (fetch wrappers), `chart.js` (Lightweight Charts), `app.js` (UI; localStorage `bba.*`).
@@ -66,7 +69,10 @@ Holdings live in `bba.portfolio` as `{symbol, shares, cost}`; `refreshQuotes` fe
   Series use FRED `units` transforms (pc1/pca) so every default series is a percentage.
 - yfinance is unofficial and delayed: cache it and handle failures gracefully. `market.py` raises
   `SymbolNotFound` (mapped to 404) and `MarketDataError` (502). Quotes come from one batched `yf.download` of
-  5 daily bars; intraday chart times are shifted to the exchange's local clock.
+  5 daily bars; intraday chart times are shifted to the exchange's local clock. `company.py` reads each yfinance accessor
+  separately, so one missing piece leaves only that section empty. yfinance often logs an error (e.g. "Invalid Crumb"
+  when requests overlap) and returns empty data instead of raising, so results with a missing section are cached for
+  10 minutes instead of a day. Yahoo's calendar can keep a past earnings date; the frontend hides it.
 - Claude API (paid): run AI only on an explicit user click, cache results forever, and label them
   "AI-generated, check sources". Check the `claude-api` skill for the current model id and SDK usage.
 

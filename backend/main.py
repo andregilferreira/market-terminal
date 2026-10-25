@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend.sources import calendar, edgar, macro, market, news
+from backend.sources import calendar, company, edgar, macro, market, news
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 
@@ -129,6 +129,16 @@ def filings(symbol: str, limit: int = 20) -> list[dict]:
 @app.get("/api/insiders/{symbol}")
 def insiders(symbol: str, limit: int = 20) -> list[dict]:
     return edgar.get_insider_trades(symbol, limit=min(limit, edgar.INSIDER_FILINGS))
+
+
+@app.get("/api/earnings/{symbol}")
+def earnings(symbol: str) -> dict:
+    return company.get_earnings(symbol)
+
+
+@app.get("/api/analysts/{symbol}")
+def analysts(symbol: str) -> dict:
+    return company.get_analysts(symbol)
 
 
 # TODO Phase 4: POST /api/research/news, POST /api/research/filing

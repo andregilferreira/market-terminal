@@ -179,6 +179,9 @@
     GP: { label: "Chart", symbol: true, args: RANGES, run: (s, arg) => openChart(s, arg) },
     N: { label: "News", symbol: true, run: (s) => { save("news.mode", "ticker"); openTab("news", s); } },
     FA: { label: "Financials", symbol: true, run: (s) => openCompany("financials", s) },
+    ERN: { label: "Earnings", symbol: true, run: (s) => openCompany("earnings", s) },
+    DVD: { label: "Dividends", symbol: true, run: (s) => openCompany("earnings", s, "dividends") },
+    ANR: { label: "Analyst ratings", symbol: true, run: (s) => openCompany("earnings", s, "analysts") },
     INS: { label: "Insider trades", symbol: true, run: (s) => openCompany("ownership", s) },
     CAL: { label: "Economic calendar", run: () => showTab("calendar") },
     ECO: { label: "Macro", run: () => showTab("macro") },
@@ -211,8 +214,9 @@
     if (symbol !== state.symbol) selectSymbol(symbol);
     showTab(tab);
   }
-  function openCompany(view, symbol) {
+  function openCompany(view, symbol, sectionId) {
     save("company.view", view);
+    pendingSection = sectionId || null;
     openTab("company", symbol);
   }
   function openChart(symbol, range) {
@@ -1023,10 +1027,201 @@
                                        "options and other derivatives are left out. Click a name to open the filing."));
   }
 
+  // ---- Earnings: next date, EPS vs estimates, dividends, analyst ratings (Yahoo) ----
+  const RATINGS = [["strong_buy", "Strong buy"], ["buy", "Buy"], ["hold", "Hold"], ["sell", "Sell"],
+                   ["strong_sell", "Strong sell"]];
+  let pendingSection = null;  // set by DVD/ANR so the view scrolls to that section once rendered
+
+  function fmtMoney(value, currency, compact) {
+    if (value === null || value === undefined) return "–";
+    return value.toLocaleString("en-US", { style: "currency", currency: currency || "USD",
+                                           notation: compact ? "compact" : "standard", maximumFractionDigits: 2 });
+  }
+  const signedNum = (n, digits) => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(digits);
+  function daysUntil(iso) {
+    const days = Math.round((new Date(iso + "T00:00:00") - new Date().setHours(0, 0, 0, 0)) / 86400000);
+    return days === 0 ? "today" : days === 1 ? "tomorrow" : days > 0 ? "in " + days + " days" : "";
+  }
+  function section(id, title) {
+    const h = el("h3", "fund-section", title);
+    h.id = "sec-" + id;
+    return h;
+  }
+
+  function nextEarningsTile(next, currency) {
+    const tile = el("article", "macro-tile");
+    const range = next.eps_low !== null && next.eps_high !== null
+      ? " (" + next.eps_low.toFixed(2) + "–" + next.eps_high.toFixed(2) + ")" : "";
+    const parts = [next.eps_estimate !== null && "EPS est. " + next.eps_estimate.toFixed(2) + range,
+                   next.revenue_estimate !== null && "Revenue est. " + fmtMoney(next.revenue_estimate, currency, true)];
+    tile.append(el("div", "macro-title", "Next earnings"),
+                el("div", "macro-value num", [fmtDay(next.date), daysUntil(next.date)].filter(Boolean).join(" · ")),
+                el("div", "macro-sub num", parts.filter(Boolean).join(" · ")));
+    return tile;
+  }
+
+  function earningsTable(history) {
+    const list = el("ul", "filings eps-table num");
+    const head = el("li", "eps-cols");
+    ["Reported", "Estimate", "Actual", "Surprise"].forEach((t) => head.append(el("span", "", t)));
+    list.append(head);
+    history.slice().reverse().forEach((r) => {
+      const li = el("li");
+      li.append(el("span", "filing-date", fmtDay(r.date)),
+                el("span", "", r.eps_estimate === null ? "–" : r.eps_estimate.toFixed(2)),
+                el("span", "", r.eps_actual.toFixed(2)),
+                el("span", "", r.surprise_pct === null ? "–" : signedNum(r.surprise_pct, 1) + "%"));
+      list.append(li);
+    });
+    return list;
+  }
+
+  function dividendTile(div, currency) {
+    const tile = el("article", "macro-tile");
+    const sub = [div.yield_pct !== null && "Yield " + div.yield_pct.toFixed(2) + "%",
+                 div.payout_pct !== null && "Payout " + div.payout_pct.toFixed(0) + "% of earnings",
+                 div.ex_date && "Ex-date " + fmtDay(div.ex_date)];
+    const value = el("div", "macro-value num", div.rate === null ? "–" : fmtMoney(div.rate, currency) + " / yr");
+    const note = el("div", "macro-sub num", sub.filter(Boolean).join(" · "));
+    const spark = el("div", "spark");
+    tile.append(el("div", "macro-title", "Dividend"), value, note, spark);
+    const points = div.payments.map((p) => ({ date: p.date, value: p.amount }));
+    Sparkline.render(spark, points, (p) => {
+      note.textContent = p ? fmtMoney(p.value, currency) + " paid " + fmtDay(p.date) : sub.filter(Boolean).join(" · ");
+    });
+    if (points.length > 1) {
+      const range = el("div", "spark-range");
+      range.append(el("span", "", fmtDay(points[0].date)), el("span", "", fmtDay(points[points.length - 1].date)));
+      tile.append(range);
+    }
+    return tile;
+  }
+
+  function ratingBars(counts, prior) {
+    const max = Math.max(...RATINGS.map(([k]) => counts[k]), 1);
+    const box = el("div", "ratings");
+    RATINGS.forEach(([key, label]) => {
+      const bar = el("div", "rating-bar");
+      const fill = el("i");
+      fill.style.width = (counts[key] / max) * 100 + "%";
+      bar.append(fill);
+      const diff = prior ? counts[key] - prior[key] : 0;
+      const count = el("span", "num", String(counts[key]));
+      if (diff) count.append(el("small", "", " " + signedNum(diff, 0)));
+      box.append(el("span", "rating-label", label), bar, count);
+    });
+    return box;
+  }
+
+  // Low–high band with the mean target and the current price marked on it.
+  function targetRange(t, currency) {
+    const wrap = el("div", "target");
+    const vs = t.current ? " (" + signedNum((t.mean / t.current - 1) * 100, 1) + "% vs price)" : "";
+    wrap.append(el("div", "target-head num", "Mean target " + fmtMoney(t.mean, currency) + vs));
+    if (t.low !== null && t.high !== null && t.high > t.low) {
+      const band = el("div", "target-band");
+      const pos = (v) => Math.min(100, Math.max(0, (v - t.low) / (t.high - t.low) * 100)) + "%";
+      [["mean", t.mean, "Mean target"], ["price", t.current, "Current price"]].forEach(([cls, v, title]) => {
+        if (v === null) return;
+        const mark = el("i", cls);
+        mark.style.left = pos(v);
+        mark.title = title + " " + fmtMoney(v, currency);
+        band.append(mark);
+      });
+      const ends = el("div", "spark-range");
+      const key = el("span", "target-key");
+      key.append(el("i", "mean"), "Mean", el("i", "price"), "Price");
+      ends.append(el("span", "", "Low " + fmtMoney(t.low, currency)), key,
+                  el("span", "", "High " + fmtMoney(t.high, currency)));
+      wrap.append(band, ends);
+    }
+    return wrap;
+  }
+
+  function ratingChanges(changes, currency) {
+    const list = el("ul", "filings trades");
+    changes.forEach((c) => {
+      const li = el("li");
+      const who = el("div", "trade-who");
+      const grade = c.from_grade && c.from_grade !== c.to_grade ? c.from_grade + " → " + c.to_grade : c.to_grade;
+      who.append(el("div", "trade-owner", c.firm), el("div", "trade-role", [c.action, grade].filter(Boolean).join(" · ")));
+      const target = el("div", "trade-amt num");
+      target.append(el("div", "", c.target ? fmtMoney(c.target, currency) : "–"),
+                    el("div", "trade-sub", c.prior_target && c.prior_target !== c.target
+                                           ? "from " + fmtMoney(c.prior_target, currency) : ""));
+      li.append(el("span", "filing-date num", fmtDay(c.date)), who, target);
+      list.append(li);
+    });
+    return list;
+  }
+
+  async function renderEarnings(body, seq, bar) {
+    const symbol = state.symbol;
+    body.replaceChildren(bar, el("p", "muted", "Loading…"));
+    const [ern, anr] = await Promise.allSettled([Api.earnings(symbol), Api.analysts(symbol)]);
+    if (stale(seq)) return;
+    if (ern.status === "rejected" && anr.status === "rejected") {
+      body.lastChild.textContent = ern.reason.status === 404
+        ? "Earnings and analyst data cover company stocks, and " + symbol + " isn't one."
+        : "Earnings data unavailable right now.";
+      return;
+    }
+    body.replaceChildren(bar);
+
+    const e = ern.status === "fulfilled" ? ern.value : null;
+    body.append(section("earnings", "Earnings"));
+    // Yahoo can keep a date that has passed until the next one is announced.
+    const next = e && e.next && e.next.date >= new Date().toLocaleDateString("en-CA") ? e.next : null;
+    if (e && (next || e.history.length)) {
+      if (next) {
+        const grid = el("div", "macro-grid");
+        grid.append(nextEarningsTile(next, e.currency));
+        body.append(grid);
+      }
+      if (e.history.length) body.append(earningsTable(e.history));
+    } else {
+      body.append(el("p", "muted", e ? "No earnings data." : "Earnings unavailable right now."));
+    }
+
+    body.append(section("dividends", "Dividends"));
+    if (e && e.dividends) {
+      const grid = el("div", "macro-grid");
+      grid.append(dividendTile(e.dividends, e.currency));
+      body.append(grid);
+    } else {
+      body.append(el("p", "muted", e ? symbol + " doesn't pay a dividend." : "Dividends unavailable right now."));
+    }
+
+    const a = anr.status === "fulfilled" ? anr.value : null;
+    body.append(section("analysts", "Analyst ratings"));
+    if (a && a.counts) {
+      const total = RATINGS.reduce((sum, [k]) => sum + a.counts[k], 0);
+      const consensus = a.consensus ? a.consensus.replace("_", " ") : "";
+      body.append(el("div", "trade-summary", (consensus ? "Consensus " + consensus + " · " : "") + total +
+                                             " ratings this month (change vs last month)"),
+                  ratingBars(a.counts, a.prior_counts));
+    }
+    if (a && a.targets && a.targets.mean !== null) body.append(targetRange(a.targets, a.currency));
+    if (a && a.changes.length) {
+      body.append(section("changes", "Upgrades and downgrades"), ratingChanges(a.changes, a.currency));
+    }
+    if (!a || !(a.counts || a.targets || a.changes.length)) {
+      body.append(el("p", "muted", a ? "No analyst coverage." : "Analyst ratings unavailable right now."));
+    }
+
+    body.append(el("p", "source-note", "Source: Yahoo Finance (unofficial, may be delayed or incomplete). " +
+                                       "EPS is as reported by Yahoo and can differ from GAAP EPS in the Financials view."));
+    if (pendingSection) {
+      const target = $("sec-" + pendingSection);
+      pendingSection = null;
+      if (target) target.scrollIntoView({ block: "start" });
+    }
+  }
+
   // ---- Company tab: Financials · Earnings · Ownership · Options ----
   const COMPANY_VIEWS = [["financials", "Financials"], ["earnings", "Earnings"], ["ownership", "Ownership"],
                          ["options", "Options"]];
-  const COMPANY_RENDER = { financials: renderFinancials, ownership: renderOwnership };
+  const COMPANY_RENDER = { financials: renderFinancials, earnings: renderEarnings, ownership: renderOwnership };
 
   function renderCompany(body, seq) {
     let view = load("company.view", "financials");

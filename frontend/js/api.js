@@ -27,6 +27,8 @@ var Api = (function () {
     fundamentals: (symbol) => get("/api/fundamentals/" + enc(symbol)),
     filings: (symbol) => get("/api/filings/" + enc(symbol)),
     insiders: (symbol) => get("/api/insiders/" + enc(symbol)),
+    earnings: (symbol) => get("/api/earnings/" + enc(symbol)),
+    analysts: (symbol) => get("/api/analysts/" + enc(symbol)),
     // TODO Phase 4: researchNews(articles), researchFiling(symbol, url)
   };
 })();
