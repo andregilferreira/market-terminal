@@ -454,6 +454,20 @@ button, input, select { font: inherit; color: inherit; }
 .eps-table li { grid-template-columns: minmax(0, 1fr) repeat(3, 72px); }
 .eps-table li > :not(:first-child) { text-align: right; }
 .eps-cols { color: var(--muted); font-size: 11px; padding-top: 0 !important; font-family: var(--font-text); }
+/* Options chain */
+.expiry-pick { display: flex; align-items: center; gap: 4px; padding-top: 12px; font-size: 12px; }
+.expiry-pick select { padding: 3px 6px; background: var(--panel); border: 1px solid var(--border); border-radius: 4px; }
+.chain { font-size: 11px; }
+.chain li { grid-template-columns: repeat(3, minmax(0, 1fr)) 56px repeat(3, minmax(0, 1fr)); gap: 0; padding: 0; }
+.chain li > span { padding: 4px 4px; text-align: right; }
+.chain li > :nth-child(n+4) { text-align: left; }
+.chain .strike, .chain .eps-cols > :nth-child(4) { text-align: center; font-weight: 500; }
+.chain .itm { background: var(--bg); }
+.chain .chain-sides { grid-template-columns: 1fr 1fr; border-bottom: none; }
+.chain .chain-sides > :first-child { text-align: left; }
+.chain .chain-sides > :last-child { text-align: right; }
+.chain .chain-price { display: block; padding: 3px 4px; text-align: center; color: var(--accent); font-size: 11px;
+                      border-bottom: 1px solid var(--accent); }
 .ratings { display: grid; grid-template-columns: 76px minmax(0, 1fr) 44px; gap: 5px 8px; align-items: center; font-size: 12px; }
 .rating-label { color: var(--muted); }
 .rating-bar { height: 8px; background: var(--bg); border-radius: 2px; overflow: hidden; }

@@ -184,6 +184,7 @@
     ANR: { label: "Analyst ratings", symbol: true, run: (s) => openCompany("earnings", s, "analysts") },
     INS: { label: "Insider trades", symbol: true, run: (s) => openCompany("ownership", s, "insiders") },
     HDS: { label: "Big investors", symbol: true, run: (s) => openCompany("ownership", s, "holders") },
+    OMON: { label: "Options chain", symbol: true, run: (s) => openCompany("options", s) },
     CAL: { label: "Economic calendar", run: () => showTab("calendar") },
     ECO: { label: "Macro", run: () => showTab("macro") },
     PORT: { label: "Portfolio", run: () => setLeftView("portfolio") },
@@ -1276,10 +1277,124 @@
     scrollToPending();
   }
 
+  // ---- Options: chain per expiry and the expected move (Yahoo) ----
+  const NEAR_STRIKES = 8;  // strikes shown on each side of the price unless "all" is picked
+  let optionExpiry = null;  // {symbol, expiry} picked in the dropdown; expiries differ per symbol
+
+  function fmtExpiry(iso) {
+    return new Date(iso + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  }
+  function fmtOpt(value) {
+    return value === null || value === undefined ? "–" : value.toFixed(2);
+  }
+
+  function expectedMoveTile(o) {
+    const m = o.expected_move;
+    const tile = el("article", "macro-tile");
+    const days = m.days === 0 ? "today" : m.days === 1 ? "1 day" : m.days + " days";
+    const sub = ["Range " + fmtMoney(m.low, o.currency) + "–" + fmtMoney(m.high, o.currency),
+                 m.iv !== null && "IV " + m.iv.toFixed(1) + "%", "from the " + m.strike + " straddle"];
+    tile.append(el("div", "macro-title", "Expected move by " + fmtExpiry(o.expiry) + " (" + days + ")"),
+                el("div", "macro-value num", "±" + fmtMoney(m.move, o.currency) + " (±" + m.move_pct.toFixed(1) + "%)"),
+                el("div", "macro-sub num", sub.filter(Boolean).join(" · ")));
+    return tile;
+  }
+
+  // Calls on the left, puts on the right, mirrored around the strike; in-the-money cells are shaded.
+  function chainTable(o, showAll) {
+    const list = el("ul", "filings chain num");
+    const head = el("li", "eps-cols");
+    ["OI", "Bid", "Ask", "Strike", "Bid", "Ask", "OI"].forEach((t) => head.append(el("span", "", t)));
+    const sides = el("li", "eps-cols chain-sides");
+    sides.append(el("span", "", "Calls"), el("span", "", "Puts"));
+    list.append(sides, head);
+
+    const above = o.rows.findIndex((r) => o.price !== null && r.strike >= o.price);
+    const split = above === -1 ? o.rows.length : above;
+    const rows = showAll ? o.rows : o.rows.slice(Math.max(split - NEAR_STRIKES, 0), split + NEAR_STRIKES);
+    const cells = (s, order) => order.map((k) =>
+      el("span", s && s.itm ? "itm" : "", s ? (k === "open_interest" ? fmtCompact(s[k]) : fmtOpt(s[k])) : ""));
+    rows.forEach((r) => {
+      if (o.price !== null && r === o.rows[split]) {
+        list.append(el("li", "chain-price", o.symbol + " " + fmtMoney(o.price, o.currency)));
+      }
+      const li = el("li");
+      li.append(...cells(r.call, ["open_interest", "bid", "ask"]), el("span", "strike", String(r.strike)),
+                ...cells(r.put, ["bid", "ask", "open_interest"]));
+      list.append(li);
+    });
+    if (o.price !== null && split === o.rows.length) {
+      list.append(el("li", "chain-price", o.symbol + " " + fmtMoney(o.price, o.currency)));
+    }
+    return list;
+  }
+
+  async function renderOptions(body, seq, bar) {
+    const symbol = state.symbol;
+    const picked = optionExpiry && optionExpiry.symbol === symbol ? optionExpiry.expiry : null;
+    body.replaceChildren(bar, el("p", "muted", "Loading…"));
+    let o;
+    try {
+      o = await Api.options(symbol, picked);
+    } catch (err) {
+      if (stale(seq)) return;
+      body.lastChild.textContent = err.status === 404
+        ? "Yahoo lists options for US stocks and ETFs, and " + symbol + " has none."
+        : "Options data unavailable right now.";
+      return;
+    }
+    if (stale(seq)) return;
+    body.replaceChildren(bar);
+
+    const select = el("select");
+    o.expiries.forEach((e) => {
+      const opt = el("option", "", fmtExpiry(e));
+      opt.value = e;
+      opt.selected = e === o.expiry;
+      select.append(opt);
+    });
+    select.addEventListener("change", () => {
+      optionExpiry = { symbol, expiry: select.value };
+      showTab("company");
+    });
+    const pick = el("label", "expiry-pick");
+    pick.append(el("span", "chips-label", "Expiry"), select);
+    body.append(pick);
+
+    body.append(section("move", "Expected move"));
+    if (o.expected_move) {
+      const grid = el("div", "macro-grid");
+      grid.append(expectedMoveTile(o));
+      body.append(grid);
+    } else {
+      body.append(el("p", "muted", "Not enough quotes at the money to estimate it."));
+    }
+
+    body.append(section("chain", "Chain"));
+    const ratios = [o.put_call_volume !== null && "Put/call volume " + o.put_call_volume.toFixed(2),
+                    o.put_call_oi !== null && "open interest " + o.put_call_oi.toFixed(2)];
+    if (ratios.some(Boolean)) body.append(el("div", "trade-summary num", ratios.filter(Boolean).join(" · ")));
+    const showAll = load("options.all", false);
+    const ALL = "All " + o.rows.length + " strikes";
+    const filter = chipRow("Show", [ALL], showAll ? [ALL] : [], (sel) => {
+      save("options.all", sel.length > 0);
+      pendingSection = "chain";  // stay on the chain after the re-render
+      showTab("company");
+    });
+    filter.classList.add("insider-filter");
+    body.append(filter, chainTable(o, showAll),
+                el("p", "source-note", "Source: Yahoo Finance, delayed about 15 minutes. The expected move is the price of " +
+                                       "buying both the call and the put nearest the stock price: the move the options " +
+                                       "market is pricing in by expiry, a rough guide rather than a forecast. Shaded cells " +
+                                       "are in the money. OI = open interest (contracts outstanding)."));
+    scrollToPending();
+  }
+
   // ---- Company tab: Financials · Earnings · Ownership · Options ----
   const COMPANY_VIEWS = [["financials", "Financials"], ["earnings", "Earnings"], ["ownership", "Ownership"],
                          ["options", "Options"]];
-  const COMPANY_RENDER = { financials: renderFinancials, earnings: renderEarnings, ownership: renderOwnership };
+  const COMPANY_RENDER = { financials: renderFinancials, earnings: renderEarnings, ownership: renderOwnership,
+                           options: renderOptions };
 
   function renderCompany(body, seq) {
     let view = load("company.view", "financials");

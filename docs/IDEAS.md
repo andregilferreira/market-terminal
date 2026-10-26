@@ -2,7 +2,7 @@
 
 Features that need no paid key. They're built one at a time in the suggested order, with a commit after each. Done items are marked **(done)**.
 
-**Done:** command bar, technical indicators, insider trading, portfolio tracker, earnings & dividends + analyst ratings, big investors.
+**Done:** command bar, technical indicators, insider trading, portfolio tracker, earnings & dividends + analyst ratings, big investors, options chain.
 
 **Still to do, in this order** (one commit each):
 1. **(done)** **Earnings & dividends + analyst ratings**: new `backend/sources/company.py` (yfinance), `/api/earnings` and
@@ -10,8 +10,9 @@ Features that need no paid key. They're built one at a time in the suggested ord
 2. **(done)** **Big investors**: Yahoo holders data (not EDGAR 13F, which would mean scanning every fund's filings),
    `/api/holders`, shown above the insider trades in Ownership (the summary matters more than a long trade list).
    Command `HDS`.
-3. **Options chain**: `/api/options?expiry=`, with the expected move from the at-the-money straddle, in the Options
-   view. Command `OMON`.
+3. **(done)** **Options chain**: new `backend/sources/options.py` (yfinance), `/api/options/{symbol}?expiry=`, with the
+   expected move from the at-the-money straddle, in the Options view. Defaults to the first expiry after today. Command
+   `OMON`.
 4. **Yield curve**: new `treasury.py` (US Treasury daily rates, no key). Check first that Treasury answers a script
    request; then `/api/yieldcurve`, shown as a tile above the FRED content in Macro.
 5. **Compare chart**: up to 4 extra symbols as % change on the main chart (`bba.compare`). Command `COMP`.
@@ -47,7 +48,7 @@ Features that need no paid key. They're built one at a time in the suggested ord
 - **Insider trading (done)** (SEC EDGAR, Form 4): recent purchases and sales by executives and directors, with share counts and prices. Reuses the Phase 3 EDGAR client.
 - **Earnings & dividends (done)** (Yahoo Finance): next earnings date, past results against analyst estimates, dividend history and yield.
 - **Analyst ratings (done)** (Yahoo Finance): buy, hold and sell counts, average price target, recent upgrades and downgrades.
-- **Options chain** (Yahoo Finance): calls and puts per expiry, plus the move the market expects.
+- **Options chain (done)** (Yahoo Finance): calls and puts per expiry, plus the move the market expects.
 - **Yield curve** (US Treasury, free, no key): daily Treasury rates from 1 month to 30 years, flagging an inverted curve. Could fill part of the Macro tab before the FRED key arrives.
 - **Big investors (done)** (Yahoo Finance, from 13F and fund filings): stakes held by large institutions and funds.
 

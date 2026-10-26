@@ -30,6 +30,7 @@ var Api = (function () {
     earnings: (symbol) => get("/api/earnings/" + enc(symbol)),
     analysts: (symbol) => get("/api/analysts/" + enc(symbol)),
     holders: (symbol) => get("/api/holders/" + enc(symbol)),
+    options: (symbol, expiry) => get("/api/options/" + enc(symbol) + (expiry ? "?expiry=" + enc(expiry) : "")),
     // TODO Phase 4: researchNews(articles), researchFiling(symbol, url)
   };
 })();

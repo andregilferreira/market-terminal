@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend.sources import calendar, company, edgar, macro, market, news
+from backend.sources import calendar, company, edgar, macro, market, news, options
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 
@@ -33,6 +33,11 @@ def symbol_not_found(request: Request, exc: market.SymbolNotFound) -> JSONRespon
 @app.exception_handler(market.MarketDataError)
 def market_data_error(request: Request, exc: market.MarketDataError) -> JSONResponse:
     return JSONResponse(status_code=502, content={"detail": str(exc)})
+
+
+@app.exception_handler(options.InvalidExpiry)
+def invalid_expiry(request: Request, exc: options.InvalidExpiry) -> JSONResponse:
+    return JSONResponse(status_code=400, content={"detail": str(exc)})
 
 
 @app.exception_handler(news.NewsError)
@@ -144,6 +149,11 @@ def analysts(symbol: str) -> dict:
 @app.get("/api/holders/{symbol}")
 def holders(symbol: str) -> dict:
     return company.get_holders(symbol)
+
+
+@app.get("/api/options/{symbol}")
+def option_chain(symbol: str, expiry: str | None = None) -> dict:
+    return options.get_options(symbol, expiry)
 
 
 # TODO Phase 4: POST /api/research/news, POST /api/research/filing
