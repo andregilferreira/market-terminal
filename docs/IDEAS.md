@@ -2,7 +2,7 @@
 
 Features that need no paid key. They're built one at a time in the suggested order, with a commit after each. Done items are marked **(done)**.
 
-**Done:** command bar, technical indicators, insider trading, portfolio tracker, earnings & dividends + analyst ratings, big investors, options chain, yield curve, compare chart.
+**Done:** command bar, technical indicators, insider trading, portfolio tracker, earnings & dividends + analyst ratings, big investors, options chain, yield curve, compare chart, price alerts.
 
 **Still to do, in this order** (one commit each):
 1. **(done)** **Earnings & dividends + analyst ratings**: new `backend/sources/company.py` (yfinance), `/api/earnings` and
@@ -18,7 +18,8 @@ Features that need no paid key. They're built one at a time in the suggested ord
    with the curve a month and a year earlier and the 10Y–2Y / 10Y–3M spreads.
 5. **(done)** **Compare chart**: up to 4 extra symbols as % change on the main chart (`bba.compare`), from a Compare
    button and bar under the chart toolbar. Command `COMP` (`MSFT COMP` adds MSFT; `COMP` alone opens the bar).
-6. **Price alerts**: bell in the quote header, browser notification, list under the watchlist (`bba.alerts`). Command `ALRT`.
+6. **(done)** **Price alerts**: bell in the quote header, browser notification plus an in-page toast, list under the
+   watchlist (`bba.alerts`). Checked on every quote refresh, also in a background tab while alerts are waiting. Command `ALRT`.
 7. **Market heatmap**: equal-size tiles in the left panel's Heatmap view. Command `HEAT`.
 8. **Live map + flights**: one shared map view for items 8–10 (Leaflet with OpenStreetMap tiles; pin the CDN version,
    show the OSM attribution, and respect its tile usage policy), with Flights/Ships/Trains layer toggles. Flights come
@@ -60,7 +61,7 @@ Features that need no paid key. They're built one at a time in the suggested ord
 - **Technical indicators (done)**: moving averages (20/50/200), RSI(14) and volume on the price chart.
 - **Compare chart (done)**: 2–5 symbols on one chart as % change since a start date (e.g. AAPL vs MSFT vs S&P 500).
 - **Portfolio tracker (done)**: holdings and cost basis → today's gain or loss, total return, allocation.
-- **Price alerts**: "tell me when NVDA goes above $X", as a browser notification while the app is open.
+- **Price alerts (done)**: "tell me when NVDA goes above $X", as a browser notification while the app is open.
 - **Market heatmap**: the watchlist as colored tiles, green or red sized by the day's move.
 
 ## On hold

@@ -35,6 +35,7 @@
     indicators: load("indicators", {}),  // {ma20, ma50, ma200, rsi} toggles
     portfolio: load("portfolio", []),  // [{symbol, shares, cost}], cost = average price paid per share
     leftView: load("leftView", "watchlist"),  // watchlist | portfolio | heatmap
+    alerts: load("alerts", []),  // [{id, symbol, op: "above"|"below", price, triggered: null | {at, price}}]
     compare: load("compare", []),  // [{symbol, slot}] drawn as % change against the chart's symbol; slot 0–3 keeps its color
   };
 
@@ -183,6 +184,7 @@
     ERN: { label: "Earnings", symbol: true, run: (s) => openCompany("earnings", s) },
     DVD: { label: "Dividends", symbol: true, run: (s) => openCompany("earnings", s, "dividends") },
     ANR: { label: "Analyst ratings", symbol: true, run: (s) => openCompany("earnings", s, "analysts") },
+    ALRT: { label: "Price alert", symbol: true, run: (s) => { if (s !== state.symbol) selectSymbol(s); openAlertForm(); } },
     COMP: { label: "Compare on chart", symbol: true, run: (s) => (s === state.symbol ? openCompare() : addCompare(s)) },
     INS: { label: "Insider trades", symbol: true, run: (s) => openCompany("ownership", s, "insiders") },
     HDS: { label: "Big investors", symbol: true, run: (s) => openCompany("ownership", s, "holders") },
@@ -286,20 +288,149 @@
       li.addEventListener("keydown", (e) => { if (e.key === "Enter") selectSymbol(w.symbol, w.name); });
       list.append(li);
     });
+    renderAlerts();
   }
   // One batched request for every symbol the left panel shows.
   async function refreshQuotes() {
-    const symbols = [...new Set([...state.watchlist, ...state.portfolio].map((x) => x.symbol))];
+    const symbols = [...new Set([...state.watchlist, ...state.portfolio, ...activeAlerts()].map((x) => x.symbol))];
     if (!symbols.length) return;
     try {
       const quotes = await Api.quotes(symbols);
       quotes.forEach((q) => { state.quotes[q.symbol] = { ...state.quotes[q.symbol], ...q }; });
+      checkAlerts();
       renderWatchlist();
       renderPortfolio();
     } catch (e) {
       console.warn("Quote refresh failed:", e);
     }
   }
+
+  // ---- Price alerts: checked on every quote refresh while the app is open ----
+  let alertFormOpen = false;
+  const activeAlerts = () => state.alerts.filter((a) => !a.triggered);
+
+  function saveAlerts() {
+    save("alerts", state.alerts);
+    renderAlerts();
+    renderQuoteHeader();
+  }
+  function addAlert(symbol, op, price) {
+    state.alerts.push({ id: Date.now(), symbol, op, price, triggered: null });
+    alertFormOpen = false;
+    saveAlerts();
+    // Asked on the click that creates an alert, since browsers only allow the prompt after a user action.
+    if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
+    checkAlerts();
+  }
+  function removeAlert(id) {
+    state.alerts = state.alerts.filter((a) => a.id !== id);
+    saveAlerts();
+  }
+
+  function checkAlerts() {
+    let fired = false;
+    activeAlerts().forEach((a) => {
+      const q = state.quotes[a.symbol];
+      if (!q || q.price === null || q.price === undefined) return;
+      if (a.op === "above" ? q.price >= a.price : q.price <= a.price) {
+        a.triggered = { at: new Date().toISOString(), price: q.price };
+        notify(a);
+        fired = true;
+      }
+    });
+    if (fired) saveAlerts();
+  }
+
+  function notify(a) {
+    const title = a.symbol + " is " + a.op + " " + fmtPrice(a.price, a.symbol);
+    const body = "Now " + fmtPrice(a.triggered.price, a.symbol);
+    if ("Notification" in window && Notification.permission === "granted") {
+      try {
+        const n = new Notification(title, { body, tag: "bba-" + a.id });
+        n.onclick = () => { window.focus(); selectSymbol(a.symbol); n.close(); };
+      } catch (e) { /* some browsers only allow notifications from a service worker */ }
+    }
+    showToast(title + " · now " + fmtPrice(a.triggered.price, a.symbol));
+  }
+  function showToast(text) {
+    const box = $("toasts");
+    const toast = el("div", "toast", text);
+    const close = el("button", "toast-close", "\u00d7");
+    close.title = "Dismiss";
+    close.addEventListener("click", () => toast.remove());
+    toast.append(close);
+    box.append(toast);
+    setTimeout(() => toast.remove(), 15000);
+  }
+
+  function renderAlerts() {
+    const box = $("alerts");
+    box.replaceChildren();
+    if (!state.alerts.length) return;
+    box.append(el("h2", "", "Alerts"));
+    const list = el("ul", "watchlist alert-list");
+    // Active first, then triggered (newest first).
+    const sorted = [...activeAlerts(), ...state.alerts.filter((a) => a.triggered).reverse()];
+    sorted.forEach((a) => {
+      const li = el("li", a.triggered ? "triggered" : "");
+      li.tabIndex = 0;
+      const q = state.quotes[a.symbol];
+      const status = a.triggered
+        ? "Hit " + new Date(a.triggered.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+        : q && q.price !== null && q.price !== undefined ? "Now " + fmtPrice(q.price, a.symbol) : "Waiting";
+      const remove = el("button", "remove", "\u00d7");
+      remove.title = a.triggered ? "Clear" : "Delete alert";
+      remove.addEventListener("click", (e) => { e.stopPropagation(); removeAlert(a.id); });
+      li.append(el("span", "sym", a.symbol), el("span", "price num", (a.op === "above" ? "≥ " : "≤ ") + fmtPrice(a.price, a.symbol)),
+                el("span", "name", a.triggered ? "Triggered" : "Active"), el("span", "chg num", status), remove);
+      li.addEventListener("click", () => selectSymbol(a.symbol));
+      li.addEventListener("keydown", (e) => { if (e.key === "Enter") selectSymbol(a.symbol); });
+      list.append(li);
+    });
+    box.append(list, el("p", "pf-note", "Alerts are checked every minute while this page is open, even in a background tab."));
+  }
+
+  function openAlertForm() {
+    alertFormOpen = true;
+    renderQuoteHeader();
+    const input = $("quote-header").querySelector(".alert-form input");
+    if (input) input.focus();
+  }
+
+  // "Alert when AAPL goes [above] [350.00] Set": the direction follows the typed price until it's picked by hand.
+  function alertForm(q) {
+    const form = el("form", "alert-form holding-form");
+    const current = q && q.price !== null && q.price !== undefined ? q.price : null;
+    const op = el("select");
+    [["above", "above"], ["below", "below"]].forEach(([v, t]) => {
+      const o = el("option", "", t);
+      o.value = v;
+      op.append(o);
+    });
+    op.setAttribute("aria-label", "Direction");
+    let picked = false;
+    op.addEventListener("change", () => { picked = true; });
+    const input = el("input");
+    Object.assign(input, { type: "number", min: "0", step: "any", required: true, placeholder: "Price", autocomplete: "off" });
+    input.setAttribute("aria-label", "Alert price");
+    if (current !== null) input.value = current.toFixed(decimalsFor(state.symbol, current));
+    input.addEventListener("input", () => {
+      if (!picked && current !== null && input.value !== "") op.value = Number(input.value) >= current ? "above" : "below";
+    });
+    const cancel = el("button", "btn", "Cancel");
+    cancel.type = "button";
+    cancel.addEventListener("click", () => { alertFormOpen = false; renderQuoteHeader(); });
+    form.append(el("span", "alert-label", "Alert when " + state.symbol + " goes"), op, input, el("button", "btn", "Set"), cancel);
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const price = Number(input.value);
+      if (price > 0) addAlert(state.symbol, op.value, price);
+    });
+    return form;
+  }
+
+  const BELL = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z' +
+               'M10 20.5a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
 
   // ---- Left panel: Watchlist · Portfolio · Heatmap ----
   const LEFT_VIEWS = [["watchlist", "Watchlist"], ["portfolio", "Portfolio"], ["heatmap", "Heatmap"]];
@@ -488,9 +619,19 @@
       header.append(price, stats);
     }
 
+    const actions = el("div", "quote-actions");
+    const count = activeAlerts().filter((a) => a.symbol === state.symbol).length;
+    const bell = el("button", "btn bell" + (count ? " on" : ""));
+    bell.innerHTML = BELL;
+    if (count) bell.append(el("span", "num", String(count)));
+    bell.title = count ? count + " active alert" + (count > 1 ? "s" : "") + " · add another (ALRT)" : "Set a price alert (ALRT)";
+    bell.setAttribute("aria-label", bell.title);
+    bell.addEventListener("click", () => (alertFormOpen ? (alertFormOpen = false, renderQuoteHeader()) : openAlertForm()));
     const btn = el("button", "btn", inWatchlist(state.symbol) ? "− Watchlist" : "+ Watchlist");
     btn.addEventListener("click", () => toggleWatchlist(state.symbol, q && q.name));
-    header.append(btn);
+    actions.append(bell, btn);
+    header.append(actions);
+    if (alertFormOpen) header.append(alertForm(q));
   }
 
   async function refreshQuote() {
@@ -500,6 +641,7 @@
       if (symbol !== state.symbol) return;
       state.quotes[symbol] = q;
       quoteError = null;
+      checkAlerts();
       // Fill in a missing watchlist name now that we know it.
       const w = state.watchlist.find((x) => x.symbol === symbol);
       if (w && !w.name && q.name) { w.name = q.name; save("watchlist", state.watchlist); renderWatchlist(); }
@@ -687,6 +829,7 @@
     save("symbol", symbol);
     state.pendingName = name || "";
     quoteError = null;
+    alertFormOpen = false;
     renderQuoteHeader();
     renderWatchlist();
     renderPortfolio();
@@ -1571,7 +1714,8 @@
   refreshSnapshot();
 
   setInterval(() => {
-    if (document.hidden) return;
+    // A background tab still checks prices when alerts are waiting; everything else waits for the tab to show.
+    if (document.hidden) { if (activeAlerts().length) refreshQuotes(); return; }
     refreshQuotes();
     refreshSnapshot();
     refreshQuote();

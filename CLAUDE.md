@@ -13,7 +13,9 @@ done. New views register their command codes in the `COMMANDS` table in `app.js`
 padded with whitespace points so the price and RSI charts stay synced by logical range. Compare mode hides the candles and MAs and draws % change lines; other
 symbols are lined up on the main symbol's bar times (forward-filled), so the RSI index sync still holds. Compare
 colors are `--series-1`/`--series-2` (blue/orange, checked with the dataviz palette validator), dashed for slots 3–4;
-green, red and purple are off limits. Portfolio values stay in each
+green, red and purple are off limits. Price alerts (`bba.alerts`) are checked in `checkAlerts()` after each
+quote refresh; alert symbols join the batched quote request, and the refresh timer keeps running in a hidden tab
+only while alerts are waiting. Notification permission is requested on the click that creates an alert. Portfolio values stay in each
 symbol's own currency (no FX conversion). Ownership loads holders and insider trades separately, so non-SEC stocks (e.g. SAP.DE) still show
 holders. `scrollToPending()` lets commands such as `DVD`, `ANR` and `HDS` jump to a section once it has rendered.
 

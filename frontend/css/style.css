@@ -267,7 +267,27 @@ button, input, select { font: inherit; color: inherit; }
 .quote-price .price { font-size: 24px; font-weight: 500; }
 .quote-stats { display: flex; gap: 18px; color: var(--muted); font-size: 12px; }
 .quote-stats b { display: block; color: var(--text); font-weight: 500; font-size: 13px; }
-.quote-header .btn { margin-left: auto; align-self: center; font-size: 13px; }
+.quote-actions { display: flex; gap: 6px; margin-left: auto; align-self: center; }
+.quote-actions .btn { font-size: 13px; }
+.bell { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+.bell svg { display: block; }
+.bell.on { color: var(--accent); }
+.bell span { font-size: 11px; }
+.alert-form { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; margin: 0; }
+.alert-form input { width: 110px; }
+.alert-form select { padding: 3px 6px; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; font-size: 12px; }
+.alert-label { color: var(--muted); font-size: 12px; }
+/* Alerts under the watchlist */
+.left-view > .watchlist { flex-shrink: 0; }  /* the whole view scrolls, so the list and alerts share one scrollbar */
+.alerts h2 { border-top: 1px solid var(--border); }
+.alert-list { overflow: visible; }
+.alert-list li.triggered .sym, .alert-list li.triggered .price { color: var(--muted); }
+.alert-list .chg { color: var(--muted); }
+.toasts { position: fixed; right: 16px; bottom: 16px; z-index: 50; display: grid; gap: 8px; max-width: min(360px, calc(100vw - 32px)); }
+.toast { position: relative; padding: 10px 32px 10px 12px; background: var(--panel); border: 1px solid var(--border);
+         border-left: 3px solid var(--accent); border-radius: var(--radius); font-size: 13px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.12); }
+.toast-close { position: absolute; top: 6px; right: 6px; padding: 0 4px; background: none; border: none; color: var(--muted);
+               cursor: pointer; font-size: 16px; line-height: 1; }
 .quote-error { color: var(--muted); align-self: center; }
 
 .chart-toolbar {

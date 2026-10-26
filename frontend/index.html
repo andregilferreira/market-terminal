@@ -24,12 +24,15 @@
 
   <div id="snapshot" class="snapshot" aria-label="Market overview"></div>
 
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
   <main class="layout">
     <aside class="panel" id="watchlist">
       <div class="panel-head" id="left-switch"></div>
       <div class="left-view" data-view="watchlist">
         <ul id="watchlist-items" class="watchlist"></ul>
         <p class="hint" id="watchlist-empty" hidden>Search a ticker and press “+ Watchlist” to add it.</p>
+        <div id="alerts" class="alerts"></div>
       </div>
       <div class="left-view" data-view="portfolio" id="portfolio" hidden></div>
       <div class="left-view" data-view="heatmap" hidden><p class="hint">Heatmap coming soon.</p></div>
