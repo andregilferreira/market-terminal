@@ -192,6 +192,7 @@
     CAL: { label: "Economic calendar", run: () => showTab("calendar") },
     ECO: { label: "Macro", run: () => showTab("macro") },
     PORT: { label: "Portfolio", run: () => setLeftView("portfolio") },
+    HEAT: { label: "Heatmap", run: () => setLeftView("heatmap") },
     HELP: { label: "List commands", run: () => showHelp() },
   };
   COMMANDS["?"] = COMMANDS.HELP;
@@ -289,6 +290,7 @@
       list.append(li);
     });
     renderAlerts();
+    renderHeatmap();
   }
   // One batched request for every symbol the left panel shows.
   async function refreshQuotes() {
@@ -440,6 +442,46 @@
     save("leftView", state.leftView);
     $("left-switch").replaceChildren(segmented(LEFT_VIEWS, state.leftView, setLeftView));
     document.querySelectorAll(".left-view").forEach((v) => { v.hidden = v.dataset.view !== state.leftView; });
+  }
+
+  // ---- Heatmap: the watchlist as equal tiles shaded by the day's move ----
+  const HEAT_CAP = 3;  // % move at which a tile reaches full color
+
+  // Shade by blending the up/down color into the panel, so 0% fades to neutral and text stays readable in both themes.
+  function heatColor(pct) {
+    if (pct === null || pct === undefined || pct === 0) return "var(--bg)";
+    const share = Math.round(12 + Math.min(Math.abs(pct) / HEAT_CAP, 1) * 40);  // 12–52%, keeps text above 4.5:1
+    return "color-mix(in oklab, var(" + (pct > 0 ? "--up" : "--down") + ") " + share + "%, var(--panel))";
+  }
+
+  function renderHeatmap() {
+    const box = $("heatmap");
+    if (!state.watchlist.length) {
+      box.replaceChildren(el("p", "hint", "Add symbols to the watchlist to see them here."));
+      return;
+    }
+    const grid = el("div", "heat-grid");
+    state.watchlist.forEach((w) => {
+      const q = state.quotes[w.symbol];
+      const pct = q ? q.change_pct : null;
+      const tile = el("button", "heat-tile" + (w.symbol === state.symbol ? " active" : ""));
+      tile.style.background = heatColor(pct);
+      tile.title = (w.name || w.symbol) + (q ? " · " + fmtPrice(q.price, w.symbol) + " · " + fmtPct(q) : "");
+      tile.append(el("span", "heat-sym", w.symbol), el("span", "heat-pct num", q ? fmtPct(q) : "–"),
+                  el("span", "heat-price num", q ? fmtPrice(q.price, w.symbol) : ""));
+      tile.addEventListener("click", () => selectSymbol(w.symbol, w.name));
+      grid.append(tile);
+    });
+    const scale = el("div", "heat-scale num");
+    const bar = el("div", "heat-bar");
+    [-HEAT_CAP, -HEAT_CAP / 2, 0, HEAT_CAP / 2, HEAT_CAP].forEach((v) => {
+      const stop = el("i");
+      stop.style.background = heatColor(v);
+      bar.append(stop);
+    });
+    scale.append(bar, el("span", "", "−" + HEAT_CAP + "%"), el("span", "", "0"), el("span", "", "+" + HEAT_CAP + "%"));
+    box.replaceChildren(grid, scale, el("p", "pf-note", "Today's change for each watchlist symbol. Shading tops out at ±" +
+                                                       HEAT_CAP + "%; tiles are equal size."));
   }
 
   // ---- Portfolio ----
