@@ -35,6 +35,7 @@
     indicators: load("indicators", {}),  // {ma20, ma50, ma200, rsi} toggles
     portfolio: load("portfolio", []),  // [{symbol, shares, cost}], cost = average price paid per share
     leftView: load("leftView", "watchlist"),  // watchlist | portfolio | heatmap
+    compare: load("compare", []),  // [{symbol, slot}] drawn as % change against the chart's symbol; slot 0–3 keeps its color
   };
 
   // ---- Formatting ----
@@ -182,6 +183,7 @@
     ERN: { label: "Earnings", symbol: true, run: (s) => openCompany("earnings", s) },
     DVD: { label: "Dividends", symbol: true, run: (s) => openCompany("earnings", s, "dividends") },
     ANR: { label: "Analyst ratings", symbol: true, run: (s) => openCompany("earnings", s, "analysts") },
+    COMP: { label: "Compare on chart", symbol: true, run: (s) => (s === state.symbol ? openCompare() : addCompare(s)) },
     INS: { label: "Insider trades", symbol: true, run: (s) => openCompany("ownership", s, "insiders") },
     HDS: { label: "Big investors", symbol: true, run: (s) => openCompany("ownership", s, "holders") },
     OMON: { label: "Options chain", symbol: true, run: (s) => openCompany("options", s) },
@@ -235,14 +237,15 @@
     const list = el("ul", "filings");
     Object.entries(COMMANDS).forEach(([code, cmd]) => {
       if (code === "?") return;
-      const example = code === "GP" ? "NVDA GP 1Y" : cmd.symbol ? "AAPL " + code : code;
+      const example = code === "GP" ? "NVDA GP 1Y" : code === "COMP" ? "MSFT COMP" : cmd.symbol ? "AAPL " + code : code;
       const li = el("li");
       li.append(el("span", "form num", code), el("span", "", cmd.label + (code === "HELP" ? " (or ?)" : "")),
                 el("span", "filing-date num", example));
       list.append(li);
     });
     body.replaceChildren(el("h3", "fund-section", "Commands"), list,
-      el("p", "source-note", "Type a ticker plus a code and press Enter. A code on its own acts on the current symbol. " +
+      el("p", "source-note", "Type a ticker plus a code and press Enter. A code on its own acts on the current symbol " +
+                             "(COMP adds the ticker to the chart's comparison; on its own it opens the compare bar). " +
                              "Chart ranges: " + RANGES.join(", ") + "."));
   }
 
@@ -519,12 +522,18 @@
   async function loadHistory() {
     const seq = ++historySeq;
     const { symbol, range } = state;
+    const others = state.compare.filter((c) => c.symbol !== symbol);
     showChartMessage("Loading…");
     try {
-      const bars = await Api.history(symbol, range);
+      const [bars, ...rest] = await Promise.all([Api.history(symbol, range),
+                                                 ...others.map((c) => Api.history(c.symbol, range).catch(() => null))]);
       if (seq !== historySeq) return;
+      compareMissing = others.filter((c, i) => !rest[i] || !rest[i].length).map((c) => c.symbol);
+      renderCompare();
+      const found = others.map((c, i) => ({ ...c, bars: rest[i] })).filter((c) => c.bars && c.bars.length);
       const last = bars.length ? bars[bars.length - 1].close : null;
-      PriceChart.setData(bars, { intraday: range === "1D" || range === "5D", decimals: decimalsFor(symbol, last) });
+      PriceChart.setData(bars, { intraday: range === "1D" || range === "5D", decimals: decimalsFor(symbol, last),
+                                 compareWith: found.length ? { symbol, others: found } : null });
       showChartMessage(bars.length ? "" : "No data for this range");
     } catch (e) {
       if (seq !== historySeq) return;
@@ -562,7 +571,8 @@
       const on = !!state.indicators[key];
       const btn = el("button", on ? "active" : "", label);
       btn.setAttribute("aria-pressed", String(on));
-      btn.title = key === "rsi" ? "Relative Strength Index (14)" : label.slice(2) + "-bar moving average";
+      btn.title = key === "rsi" ? "Relative Strength Index (14)"
+        : label.slice(2) + "-bar moving average" + (comparing() ? " (hidden while comparing)" : "");
       btn.addEventListener("click", () => {
         state.indicators = { ...state.indicators, [key]: !on };
         save("indicators", state.indicators);
@@ -571,12 +581,94 @@
       });
       box.append(btn);
     });
+    const active = compareOpen || state.compare.length > 0;
+    const cmp = el("button", active ? "active" : "", "Compare");
+    cmp.setAttribute("aria-pressed", String(active));
+    cmp.title = "Compare up to " + MAX_COMPARE + " symbols as % change (COMP)";
+    cmp.addEventListener("click", () => (active ? closeCompare() : openCompare()));
+    box.append(cmp);
+  }
+
+  // ---- Compare: other symbols as % change on the main chart ----
+  const MAX_COMPARE = 4;
+  let compareOpen = false;  // bar shown with no symbols yet
+  let compareMissing = [];  // compared symbols with no data for this range
+  const comparing = () => state.compare.some((c) => c.symbol !== state.symbol);
+
+  function saveCompare() {
+    save("compare", state.compare);
+    renderIndicators();
+    renderCompare();
+    loadHistory();
+  }
+  function openCompare() {
+    compareOpen = true;
+    renderIndicators();
+    renderCompare();
+    const input = $("compare").querySelector("input");
+    if (input) input.focus();
+  }
+  function closeCompare() {
+    compareOpen = false;
+    state.compare = [];
+    saveCompare();
+  }
+  function addCompare(symbol) {
+    symbol = symbol.trim().toUpperCase();
+    if (!symbol || state.compare.some((c) => c.symbol === symbol)) return;
+    if (state.compare.length >= MAX_COMPARE) { openCompare(); return; }
+    // The lowest free slot, so the symbols already shown keep their colors.
+    const slot = [0, 1, 2, 3].find((n) => !state.compare.some((c) => c.slot === n));
+    state.compare.push({ symbol, slot });
+    compareOpen = true;
+    saveCompare();
+  }
+  function removeCompare(symbol) {
+    state.compare = state.compare.filter((c) => c.symbol !== symbol);
+    saveCompare();
+  }
+
+  function renderCompare() {
+    const bar = $("compare");
+    bar.hidden = !(compareOpen || state.compare.length);
+    if (bar.hidden) { bar.replaceChildren(); return; }
+    const main = el("span", "compare-chip");
+    main.append(el("i", "swatch main"), state.symbol);
+    const items = [el("span", "chips-label", "Compare"), main];
+    state.compare.forEach((c) => {
+      const chip = el("span", "compare-chip");
+      const note = c.symbol === state.symbol ? " (on chart)" : compareMissing.includes(c.symbol) ? " (no data)" : "";
+      chip.append(el("i", "swatch slot-" + c.slot), c.symbol + note);
+      const x = el("button", "compare-remove", "\u00d7");
+      x.title = "Remove " + c.symbol;
+      x.addEventListener("click", () => removeCompare(c.symbol));
+      chip.append(x);
+      items.push(chip);
+    });
+    if (state.compare.length < MAX_COMPARE) {
+      const input = el("input");
+      input.placeholder = "Add symbol…";
+      input.setAttribute("aria-label", "Add a symbol to compare");
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") addCompare(input.value);
+        else if (e.key === "Escape" && !state.compare.length) closeCompare();
+      });
+      items.push(input);
+    }
+    bar.replaceChildren(...items);
   }
 
   function renderLegend(bar) {
     const legend = $("legend");
     legend.replaceChildren();
     if (!bar) return;
+    if (bar.compare) {
+      bar.compare.forEach((c, i) => {
+        legend.append(i ? "  " : "", el("i", "swatch " + (c.slot === null ? "main" : "slot-" + c.slot)),
+                      c.symbol + " " + (c.value === null ? "–" : signedNum(c.value, 2) + "%"));
+      });
+      return;
+    }
     const p = (v) => fmtPrice(v, state.symbol);
     const parts = ["O " + p(bar.open), "H " + p(bar.high), "L " + p(bar.low), "C " + p(bar.close)];
     if (bar.volume) parts.push("V " + fmtCompact(bar.volume));
@@ -598,6 +690,8 @@
     renderQuoteHeader();
     renderWatchlist();
     renderPortfolio();
+    renderIndicators();
+    renderCompare();
     refreshQuote();
     loadHistory();
     // News (ticker toggle) and the Company tab follow the selected symbol.

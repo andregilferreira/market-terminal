@@ -15,6 +15,8 @@
   --ma-fast: var(--accent);
   --ma-mid: var(--impact-high);
   --ma-slow: var(--muted);
+  --series-1: #2f6fb3;  /* compare lines; blue + orange validated for color-blind separation in both modes */
+  --series-2: #eb6834;
   --font-text: "IBM Plex Sans", system-ui, sans-serif;
   --font-num: "IBM Plex Mono", ui-monospace, monospace;
   --radius: 6px;
@@ -32,6 +34,8 @@
     --up: #3fb873;
     --down: #e0644f;
     --impact-high: #e0a23a;
+    --series-1: #3987e5;
+    --series-2: #d95926;
     color-scheme: dark;
   }
 }
@@ -46,6 +50,8 @@
   --up: #3fb873;
   --down: #e0644f;
   --impact-high: #e0a23a;
+  --series-1: #3987e5;
+  --series-2: #d95926;
   color-scheme: dark;
 }
 
@@ -288,6 +294,20 @@ button, input, select { font: inherit; color: inherit; }
 .legend .ma-mid { color: var(--ma-mid); }
 .legend .ma-slow { color: var(--ma-slow); }
 .legend .rsi-val { color: var(--accent); }
+/* Compare bar, and the line swatches it shares with the legend */
+.compare { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 0 12px 8px; font-size: 12px; }
+.compare .chips-label { width: auto; }
+.compare-chip { display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-num); }
+.compare-remove { padding: 0 2px; background: none; border: none; color: var(--muted); cursor: pointer; font-size: 14px; line-height: 1; }
+.compare-remove:hover { color: var(--text); }
+.compare input { width: 110px; padding: 2px 6px; background: var(--panel); border: 1px solid var(--border); border-radius: 4px;
+                 font-size: 12px; text-transform: uppercase; }
+.compare input::placeholder { text-transform: none; }
+.swatch { display: inline-block; width: 14px; margin-right: 4px; border-top: 2px solid var(--text); vertical-align: middle; }
+.compare-chip .swatch { margin-right: 0; }
+.swatch.slot-0, .swatch.slot-2 { border-top-color: var(--series-1); }
+.swatch.slot-1, .swatch.slot-3 { border-top-color: var(--series-2); }
+.swatch.slot-2, .swatch.slot-3 { border-top-style: dashed; }
 .legend { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chart { position: relative; flex: 1; min-height: 0; margin: 0 6px 6px; }
 .rsi { height: 96px; margin: 0 6px 6px; border-top: 1px solid var(--border); }

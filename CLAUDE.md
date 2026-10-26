@@ -10,7 +10,10 @@ with Claude) is on hold: the user does not want to request an Anthropic API key.
 
 After Phase 3, features from `docs/IDEAS.md` are built one at a time in its order, one commit each; it marks what's
 done. New views register their command codes in the `COMMANDS` table in `app.js`. Indicator line data in `chart.js` is
-padded with whitespace points so the price and RSI charts stay synced by logical range. Portfolio values stay in each
+padded with whitespace points so the price and RSI charts stay synced by logical range. Compare mode hides the candles and MAs and draws % change lines; other
+symbols are lined up on the main symbol's bar times (forward-filled), so the RSI index sync still holds. Compare
+colors are `--series-1`/`--series-2` (blue/orange, checked with the dataviz palette validator), dashed for slots 3–4;
+green, red and purple are off limits. Portfolio values stay in each
 symbol's own currency (no FX conversion). Ownership loads holders and insider trades separately, so non-SEC stocks (e.g. SAP.DE) still show
 holders. `scrollToPending()` lets commands such as `DVD`, `ANR` and `HDS` jump to a section once it has rendered.
 
