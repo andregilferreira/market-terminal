@@ -50,6 +50,7 @@ def yahoo(monkeypatch):
     FakeTicker.calls = 0
     FakeTicker.fail = False
     monkeypatch.setattr(options.yf, "Ticker", FakeTicker)
+    monkeypatch.setattr(options, "RETRY_DELAY", 0)
     monkeypatch.setattr(options.pd.Timestamp, "now", classmethod(lambda cls, tz=None: pd.Timestamp("2026-10-26 14:00")))
 
 
@@ -100,6 +101,19 @@ def test_routes():
 
 def test_no_options_is_404():
     assert client.get("/api/options/BTC-USD").status_code == 404
+
+
+def test_empty_expiries_are_retried_and_cached_briefly(monkeypatch):
+    answers = iter([(), EXPIRIES])  # Yahoo's silent empty answer, then the real list
+    monkeypatch.setattr(FakeTicker, "options", property(lambda self: next(answers)))
+    assert options.get_options("AAPL")["expiry"] == "2026-10-30"
+
+    ttls = []
+    monkeypatch.setattr(options.cache, "set", lambda key, value, ttl: ttls.append(ttl))
+    monkeypatch.setattr(FakeTicker, "options", property(lambda self: ()))
+    with pytest.raises(options.SymbolNotFound):
+        options.get_options("BTC-USD")
+    assert ttls == [options.TTL_NO_OPTIONS]
 
 
 def test_yahoo_failure_is_502():

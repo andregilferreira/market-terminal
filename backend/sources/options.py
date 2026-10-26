@@ -4,6 +4,8 @@ Yahoo lists options for US stocks and ETFs only; anything else (FX, crypto, most
 expiries and raises SymbolNotFound (404). Prices are delayed about 15 minutes.
 """
 
+import time
+
 import pandas as pd
 import yfinance as yf
 
@@ -11,6 +13,10 @@ from backend import cache
 from backend.sources.market import MarketDataError, SymbolNotFound, _num
 
 TTL_CHAIN = cache.TTL_HISTORY  # option prices move with the stock, so keep them fresher than company data
+# Yahoo sometimes answers an empty expiry list when requests overlap (no error raised), so an empty answer is
+# retried once and then only remembered briefly: a real stock must not stay "without options" for long.
+TTL_NO_OPTIONS = cache.TTL_QUOTE
+RETRY_DELAY = 0.5
 FIELDS = {"last": "lastPrice", "bid": "bid", "ask": "ask", "volume": "volume", "open_interest": "openInterest",
           "iv": "impliedVolatility"}
 
@@ -62,18 +68,26 @@ def _put_call(rows: list[dict], key: str) -> float | None:
     return puts / calls if calls else None
 
 
-def _expiries(ticker) -> list[str]:
+def _expiries(symbol: str) -> list[str]:
+    key = f"expiries:{symbol}"
+    cached = cache.get(key)
+    if cached is not None:
+        return cached
     try:
-        return list(ticker.options)
+        expiries = list(yf.Ticker(symbol).options)
+        if not expiries:
+            time.sleep(RETRY_DELAY)
+            expiries = list(yf.Ticker(symbol).options)
     except Exception as exc:
         raise MarketDataError(f"Yahoo request failed: {exc}") from exc
+    cache.set(key, expiries, TTL_CHAIN if expiries else TTL_NO_OPTIONS)
+    return expiries
 
 
 def get_options(symbol: str, expiry: str | None = None) -> dict:
     """Calls and puts side by side per strike for one expiry (the next one after today by default), plus a summary."""
     symbol = symbol.strip().upper()
-    ticker = yf.Ticker(symbol)
-    expiries = cache.remember(f"expiries:{symbol}", TTL_CHAIN, lambda: _expiries(ticker))
+    expiries = _expiries(symbol)
     if not expiries:
         raise SymbolNotFound(symbol)
     if not expiry:
@@ -85,7 +99,7 @@ def get_options(symbol: str, expiry: str | None = None) -> dict:
 
     def fetch():
         try:
-            chain = ticker.option_chain(expiry)
+            chain = yf.Ticker(symbol).option_chain(expiry)
         except Exception as exc:
             raise MarketDataError(f"Yahoo request failed: {exc}") from exc
         calls, puts = _sides(chain.calls), _sides(chain.puts)
