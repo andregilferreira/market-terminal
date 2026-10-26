@@ -57,6 +57,8 @@ holders. `scrollToPending()` lets commands such as `DVD`, `ANR` and `HDS` jump t
   10 minutes instead of a day. Yahoo's calendar can keep a past earnings date; the frontend hides it.
   Options (`options.py`) exist only for US stocks and ETFs (others 404); chains are cached 5 minutes per expiry,
   and the default expiry skips a same-day one because its straddle is near zero after it trades out.
+- Treasury yield curve (`treasury.py`): the XML feed at `home.treasury.gov/.../pages/xml?data=daily_treasury_yield_curve`
+  is fetched per month; past months are cached forever, the current one hourly. The CSV download timed out for scripts.
 - Claude API (paid): run AI only on an explicit user click, cache results forever, and label them
   "AI-generated, check sources". Check the `claude-api` skill for the current model id and SDK usage.
 

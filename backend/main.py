@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend.sources import calendar, company, edgar, macro, market, news, options
+from backend.sources import calendar, company, edgar, macro, market, news, options, treasury
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 
@@ -44,6 +44,7 @@ def invalid_expiry(request: Request, exc: options.InvalidExpiry) -> JSONResponse
 @app.exception_handler(calendar.CalendarError)
 @app.exception_handler(macro.MacroError)
 @app.exception_handler(edgar.EdgarError)
+@app.exception_handler(treasury.TreasuryError)
 def upstream_error(request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(status_code=502, content={"detail": str(exc)})
 
@@ -114,6 +115,11 @@ def macro_series_list() -> dict:
     """The default series and whether a FRED key is configured."""
     return {"configured": macro.is_configured(),
             "series": [{"id": k, "title": t} for k, (t, _) in macro.DEFAULT_SERIES.items()]}
+
+
+@app.get("/api/yieldcurve")
+def yield_curve() -> dict:
+    return treasury.get_yield_curve()
 
 
 @app.get("/api/macro/{series_id}")

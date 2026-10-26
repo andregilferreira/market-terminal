@@ -23,6 +23,7 @@ var Api = (function () {
     news: (symbol) => get(symbol ? "/api/news/" + enc(symbol) : "/api/news"),
     calendar: () => get("/api/calendar"),
     macroList: () => get("/api/macro"),
+    yieldCurve: () => get("/api/yieldcurve"),
     macro: (seriesId) => get("/api/macro/" + enc(seriesId)),
     fundamentals: (symbol) => get("/api/fundamentals/" + enc(symbol)),
     filings: (symbol) => get("/api/filings/" + enc(symbol)),

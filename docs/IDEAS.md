@@ -2,7 +2,7 @@
 
 Features that need no paid key. They're built one at a time in the suggested order, with a commit after each. Done items are marked **(done)**.
 
-**Done:** command bar, technical indicators, insider trading, portfolio tracker, earnings & dividends + analyst ratings, big investors, options chain.
+**Done:** command bar, technical indicators, insider trading, portfolio tracker, earnings & dividends + analyst ratings, big investors, options chain, yield curve.
 
 **Still to do, in this order** (one commit each):
 1. **(done)** **Earnings & dividends + analyst ratings**: new `backend/sources/company.py` (yfinance), `/api/earnings` and
@@ -13,8 +13,9 @@ Features that need no paid key. They're built one at a time in the suggested ord
 3. **(done)** **Options chain**: new `backend/sources/options.py` (yfinance), `/api/options/{symbol}?expiry=`, with the
    expected move from the at-the-money straddle, in the Options view. Defaults to the first expiry after today. Command
    `OMON`.
-4. **Yield curve**: new `treasury.py` (US Treasury daily rates, no key). Check first that Treasury answers a script
-   request; then `/api/yieldcurve`, shown as a tile above the FRED content in Macro.
+4. **(done)** **Yield curve**: new `treasury.py` reading the Treasury's monthly XML feed (no key; it answered script
+   requests on 2026-10-26, the CSV link timed out). `/api/yieldcurve`, shown as a tile above the FRED content in Macro,
+   with the curve a month and a year earlier and the 10Y–2Y / 10Y–3M spreads.
 5. **Compare chart**: up to 4 extra symbols as % change on the main chart (`bba.compare`). Command `COMP`.
 6. **Price alerts**: bell in the quote header, browser notification, list under the watchlist (`bba.alerts`). Command `ALRT`.
 7. **Market heatmap**: equal-size tiles in the left panel's Heatmap view. Command `HEAT`.
@@ -49,7 +50,7 @@ Features that need no paid key. They're built one at a time in the suggested ord
 - **Earnings & dividends (done)** (Yahoo Finance): next earnings date, past results against analyst estimates, dividend history and yield.
 - **Analyst ratings (done)** (Yahoo Finance): buy, hold and sell counts, average price target, recent upgrades and downgrades.
 - **Options chain (done)** (Yahoo Finance): calls and puts per expiry, plus the move the market expects.
-- **Yield curve** (US Treasury, free, no key): daily Treasury rates from 1 month to 30 years, flagging an inverted curve. Could fill part of the Macro tab before the FRED key arrives.
+- **Yield curve (done)** (US Treasury, free, no key): daily Treasury rates from 1 month to 30 years, flagging an inverted curve. Could fill part of the Macro tab before the FRED key arrives.
 - **Big investors (done)** (Yahoo Finance, from 13F and fund filings): stakes held by large institutions and funds.
 
 ## Features that run in the browser (no new data source)

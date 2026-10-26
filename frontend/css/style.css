@@ -404,7 +404,7 @@ button, input, select { font: inherit; color: inherit; }
 
 /* Macro */
 .macro-grid { display: grid; gap: 10px; padding-top: 12px; }
-.macro-tile { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); }
+.macro-tile { min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); }
 .macro-tile > .muted { margin: 6px 0 0; font-size: 12px; }
 .macro-head { display: flex; justify-content: space-between; gap: 8px; }
 .macro-title { color: var(--muted); font-size: 12px; }
@@ -419,6 +419,25 @@ button, input, select { font: inherit; color: inherit; }
 .spark-cross { stroke: var(--muted); stroke-width: 1; }
 .spark-dot { fill: var(--accent); stroke: var(--panel); stroke-width: 2; }
 .spark-range { display: flex; justify-content: space-between; color: var(--muted); font-size: 10px; font-family: var(--font-num); }
+/* Yield curve */
+.curve { height: 140px; margin-top: 8px; touch-action: none; }
+.curve-svg { display: block; overflow: visible; }
+.curve-grid { stroke: var(--border); stroke-width: 1; }
+.curve-axis { fill: var(--muted); font-size: 10px; font-family: var(--font-num); }
+.curve-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.curve-line.now { stroke: var(--accent); }
+.curve-line.month { stroke: var(--muted); opacity: 0.8; }
+.curve-line.year { stroke: var(--muted); stroke-dasharray: 4 3; opacity: 0.6; }
+.curve-dot { stroke: var(--panel); stroke-width: 2; }
+.curve-dot.now { fill: var(--accent); }
+.curve-dot.month, .curve-dot.year { fill: var(--muted); }
+.curve-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; color: var(--muted); font-size: 11px; }
+.curve-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.curve-legend i { width: 14px; border-top: 2px solid var(--muted); }
+.curve-legend i.now { border-top-color: var(--accent); }
+.curve-legend i.year { border-top-style: dashed; opacity: 0.7; }
+.curve-flag { margin-left: 8px; padding: 1px 6px; border: 1px solid var(--impact-high); border-radius: 4px;
+              color: var(--impact-high); font-size: 11px; font-weight: 500; vertical-align: middle; }
 /* Fundamentals */
 .fund-head { padding-top: 12px; }
 .fund-name { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 15px; }
@@ -461,7 +480,7 @@ button, input, select { font: inherit; color: inherit; }
 .chain li { grid-template-columns: repeat(3, minmax(0, 1fr)) 56px repeat(3, minmax(0, 1fr)); gap: 0; padding: 0; }
 .chain li > span { padding: 4px 4px; text-align: right; }
 .chain li > :nth-child(n+4) { text-align: left; }
-.chain .strike, .chain .eps-cols > :nth-child(4) { text-align: center; font-weight: 500; }
+.chain li > .strike, .chain .eps-cols > :nth-child(4) { text-align: center; font-weight: 500; }
 .chain .itm { background: var(--bg); }
 .chain .chain-sides { grid-template-columns: 1fr 1fr; border-bottom: none; }
 .chain .chain-sides > :first-child { text-align: left; }

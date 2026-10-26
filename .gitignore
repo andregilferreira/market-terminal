@@ -5,3 +5,4 @@ __pycache__/
 *.pyc
 .pytest_cache/
 cache.sqlite3
+cache.sqlite3-journal

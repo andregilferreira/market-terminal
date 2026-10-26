@@ -813,16 +813,68 @@
     return tile;
   }
 
+  // ---- Yield curve (US Treasury, no key) ----
+  const CURVES = [["latest", "Latest", "now"], ["month_ago", "1 month ago", "month"], ["year_ago", "1 year ago", "year"]];
+  const fmtPp = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2) + " pp";
+
+  function yieldCurveTile(c) {
+    const tile = el("article", "macro-tile");
+    const head = el("div", "macro-head");
+    head.append(el("span", "macro-title", "US Treasury yield curve"), link(c.url, "macro-src", "Treasury ↗"));
+    const value = el("div", "macro-value num");
+    const sub = el("div", "macro-sub num");
+    const shown = CURVES.filter(([key]) => c[key]);
+    const legend = el("div", "curve-legend");
+    shown.forEach(([key, label, cls]) => {
+      const item = el("span");
+      item.append(el("i", cls), label + " (" + fmtDay(c[key].date) + ")");
+      legend.append(item);
+    });
+    const chart = el("div", "curve");
+    tile.append(head, value, sub, chart, legend);
+
+    const { spreads } = c;
+    const spreadText = [spreads["10y_2y"] !== null && "10Y–2Y " + fmtPp(spreads["10y_2y"]),
+                        spreads["10y_3m"] !== null && "10Y–3M " + fmtPp(spreads["10y_3m"])].filter(Boolean).join(" · ");
+    function showLatest() {
+      const ten = c.latest.yields["10Y"];
+      value.replaceChildren((ten === undefined ? "–" : "10Y " + ten.toFixed(2) + "%"));
+      if (c.inverted) value.append(el("span", "curve-flag", "Inverted"));
+      sub.textContent = spreadText;
+    }
+    showLatest();
+    YieldChart.render(chart, c.maturities, shown.map(([key, , cls]) => ({
+      cls, values: c.maturities.map((m) => c[key].yields[m] ?? null),
+    })), (i) => {
+      if (i === null) { showLatest(); return; }
+      const m = c.maturities[i];
+      const pct = (key) => (c[key] && c[key].yields[m] !== undefined ? c[key].yields[m].toFixed(2) + "%" : "–");
+      value.textContent = m + " " + pct("latest");
+      sub.textContent = shown.slice(1).map(([key, label]) => label + " " + pct(key)).join(" · ");
+    });
+    return tile;
+  }
+
   async function renderMacro(body, seq) {
-    body.replaceChildren(el("p", "muted", "Loading…"));
+    const top = el("div", "macro-grid");
+    const curveSlot = el("article", "macro-tile");
+    curveSlot.append(el("div", "macro-title", "US Treasury yield curve"), el("p", "muted", "Loading…"));
+    top.append(curveSlot);
+    const curveNote = el("p", "source-note", "Yield curve: US Department of the Treasury, par yields, updated each " +
+                                             "business day in the late afternoon (New York). A curve is inverted when " +
+                                             "short rates sit above the 10-year, which has often come before recessions.");
+    body.replaceChildren(top, curveNote, el("p", "muted", "Loading…"));
+    Api.yieldCurve().then((c) => { if (!stale(seq)) curveSlot.replaceWith(yieldCurveTile(c)); },
+                          () => { if (!stale(seq)) curveSlot.lastChild.textContent = "Unavailable right now."; });
     let list;
     try {
       list = await Api.macroList();
     } catch (e) {
-      if (!stale(seq)) body.firstChild.textContent = "Macro data unavailable right now.";
+      if (!stale(seq)) body.lastChild.textContent = "Macro data unavailable right now.";
       return;
     }
     if (stale(seq)) return;
+    body.lastChild.remove();
     if (!list.configured) {
       const help = el("div", "setup-note");
       const p1 = el("p", "", "Macro data comes from FRED, which needs a free API key. ");
@@ -830,11 +882,11 @@
       const p2 = el("p", "", "Then add it to ");
       p2.append(el("code", "", ".env"), " as ", el("code", "", "FRED_API_KEY=…"), " and restart the server.");
       help.append(p1, p2);
-      body.replaceChildren(help);
+      body.append(help);
       return;
     }
     const grid = el("div", "macro-grid");
-    body.replaceChildren(grid);
+    body.append(grid);
     // One tile per series, filled in as each response arrives.
     list.series.forEach(async (meta) => {
       const slot = el("article", "macro-tile");
