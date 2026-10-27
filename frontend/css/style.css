@@ -579,6 +579,8 @@ button, input, select { font: inherit; color: inherit; }
                border-bottom: 1px solid var(--border); }
 .map-status { margin-left: auto; color: var(--muted); font-size: 12px; text-align: right; }
 .map-status-line { margin: 0; }
+.map-status-note { max-width: 560px; margin-left: auto; }
+.map-status-note code { font-family: var(--font-num); }
 .map-status a { color: var(--accent); }
 .map { flex: 1; min-height: 0; background: var(--bg); font-family: var(--font-text); }
 .map .leaflet-popup-content-wrapper, .map .leaflet-popup-tip { background: var(--panel); color: var(--text);

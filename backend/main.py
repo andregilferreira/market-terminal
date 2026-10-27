@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend.sources import calendar, company, edgar, flights, macro, market, news, options, treasury
+from backend.sources import calendar, company, edgar, flights, macro, market, news, options, ships, treasury
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 
@@ -46,6 +46,7 @@ def invalid_expiry(request: Request, exc: options.InvalidExpiry) -> JSONResponse
 @app.exception_handler(edgar.EdgarError)
 @app.exception_handler(treasury.TreasuryError)
 @app.exception_handler(flights.FlightsError)
+@app.exception_handler(ships.ShipsError)
 def upstream_error(request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(status_code=502, content={"detail": str(exc)})
 
@@ -170,16 +171,26 @@ def option_chain(symbol: str, expiry: str | None = None) -> dict:
     return options.get_options(symbol, expiry)
 
 
-@app.get("/api/flights")
-def live_flights(bbox: str) -> dict:
-    """Airborne aircraft in a box given as south,west,north,east degrees, e.g. /api/flights?bbox=45,5,50,10."""
+def _parse_bbox(bbox: str) -> tuple[float, float, float, float]:
     try:
         lamin, lomin, lamax, lomax = (float(x) for x in bbox.split(","))
     except ValueError:
         raise HTTPException(400, "bbox must be south,west,north,east in degrees")
     if not (-90 <= lamin < lamax <= 90 and -180 <= lomin < lomax <= 180):
         raise HTTPException(400, "bbox is out of range or empty")
-    return flights.get_flights(lamin, lomin, lamax, lomax)
+    return lamin, lomin, lamax, lomax
+
+
+@app.get("/api/flights")
+def live_flights(bbox: str) -> dict:
+    """Airborne aircraft in a box given as south,west,north,east degrees, e.g. /api/flights?bbox=45,5,50,10."""
+    return flights.get_flights(*_parse_bbox(bbox))
+
+
+@app.get("/api/ships")
+def live_ships(bbox: str) -> dict:
+    """Ships in a box (south,west,north,east): worldwide with AISSTREAM_API_KEY, else the Baltic from Digitraffic."""
+    return ships.get_ships(*_parse_bbox(bbox))
 
 
 # TODO Phase 4: POST /api/research/news, POST /api/research/filing

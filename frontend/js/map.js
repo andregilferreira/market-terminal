@@ -1,6 +1,6 @@
 // Live map (Leaflet + OpenStreetMap tiles) with toggleable layers. Exposed as the `LiveMap` global.
 // Layers poll only while the map is open and the browser tab is visible, and ask only for the visible area.
-// Persisted in localStorage: bba.map.view ({lat, lng, zoom}) and bba.map.layers ({flights: true, ...}).
+// Persisted in localStorage: bba.map.view ({lat, lng, zoom}) and bba.map.layers ({flights: true, ships: true, ...}).
 var LiveMap = (function () {
   const POLL_MS = 60 * 1000;  // timer tick, and the backend cache's lifetime
   const MOVE_DEBOUNCE_MS = 600;
@@ -46,10 +46,73 @@ var LiveMap = (function () {
     },
   });
 
-  function flightPopup(f) {
+  // A ship: a narrow hull pointing along its heading (or course), or a dot when it is stopped or has no direction.
+  const Ship = L.CircleMarker.extend({
+    _updatePath() {
+      const r = this._renderer;
+      if (!r._drawing || this._empty()) return;
+      const dir = this.options.direction;
+      if (dir === null) {
+        r._updateCircle(this);
+        return;
+      }
+      const ctx = r._ctx, p = this._point, s = this._radius;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate((dir * Math.PI) / 180);
+      ctx.beginPath();
+      ctx.moveTo(0, -s);
+      ctx.lineTo(s * 0.45, -s * 0.2);
+      ctx.lineTo(s * 0.45, s * 0.8);
+      ctx.lineTo(-s * 0.45, s * 0.8);
+      ctx.lineTo(-s * 0.45, -s * 0.2);
+      ctx.closePath();
+      ctx.restore();
+      r._fillStroke(ctx, this);
+    },
+  });
+  function shipDirection(s) {
+    if (s.speed_kn === null || s.speed_kn < 0.5) return null;
+    return s.heading !== null ? s.heading : s.course;
+  }
+
+  function sourceLink(data, name) {
+    const a = el("a", "", name);
+    a.href = data.url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    return a;
+  }
+
+  function popupBox(title, subtitle, rows) {
     const box = el("div", "map-popup");
-    box.append(el("strong", "num", f.callsign || f.icao24.toUpperCase()), el("div", "muted", f.country));
+    box.append(el("strong", "num", title));
+    if (subtitle) box.append(el("div", "muted", subtitle));
+    const dl = el("dl");
+    rows.forEach(([k, v]) => dl.append(el("dt", "", k), el("dd", "num", v)));
+    box.append(dl);
+    return box;
+  }
+
+  function shipPopup(s) {
+    const ago = Math.max(0, Math.round((Date.now() / 1000 - s.time) / 60));
     const rows = [
+      ["Type", s.type || "–"],
+      ["Status", s.status || "–"],
+      ["Speed", s.speed_kn === null ? "–" : s.speed_kn.toFixed(1) + " kn"],
+      ["Course", s.course === null ? "–" : fmtInt(s.course) + "°"],
+      ["Destination", s.destination || "–"],
+    ];
+    if (s.draught_m) rows.push(["Draught", s.draught_m.toFixed(1) + " m"]);
+    if (s.length_m) rows.push(["Length", fmtInt(s.length_m) + " m"]);
+    rows.push(["MMSI", String(s.mmsi)]);
+    if (s.imo) rows.push(["IMO", String(s.imo)]);
+    rows.push(["Last report", ago < 1 ? "just now" : ago + " min ago"]);
+    return popupBox(s.name || "MMSI " + s.mmsi, s.callsign ? "Call sign " + s.callsign : "", rows);
+  }
+
+  function flightPopup(f) {
+    return popupBox(f.callsign || f.icao24.toUpperCase(), f.country, [
       ["Altitude", f.altitude_m === null ? "–" : fmtInt(f.altitude_m * 3.28084) + " ft"],
       ["Speed", f.speed_ms === null ? "–" : fmtInt(f.speed_ms * 1.94384) + " kn"],
       ["Heading", f.heading === null ? "–" : fmtInt(f.heading) + "°"],
@@ -57,11 +120,7 @@ var LiveMap = (function () {
         : (f.vertical_ms > 0 ? "+" : "−") + fmtInt(Math.abs(f.vertical_ms) * 196.85) + " ft/min"],
       ["Squawk", f.squawk || "–"],
       ["ICAO 24", f.icao24],
-    ];
-    const dl = el("dl");
-    rows.forEach(([k, v]) => dl.append(el("dt", "", k), el("dd", "num", v)));
-    box.append(dl);
-    return box;
+    ]);
   }
 
   // Each layer: how to fetch the visible box, and how to turn one item into a marker and popup.
@@ -79,13 +138,40 @@ var LiveMap = (function () {
       interval: (data) => data.credits * POLL_MS,
       status: (data) => fmtInt(data.flights.length) + " aircraft in the air",
       source: (data) => {
-        const a = el("a", "", "OpenSky Network");
-        a.href = data.url;
-        a.target = "_blank";
-        a.rel = "noopener noreferrer";
         const left = data.remaining === null ? "" : ", " + fmtInt(data.remaining) + " free credits left today";
         const every = data.credits === 1 ? "every minute" : "every " + data.credits + " min";
-        return [a, " (updates " + every + left + ")"];
+        return [sourceLink(data, "OpenSky Network"), " (updates " + every + left + ")"];
+      },
+    },
+    ships: {
+      label: "Ships",
+      color: "--series-2",
+      fetch: (bbox) => Api.ships(bbox),
+      items: (data) => data.ships,
+      key: (s) => s.mmsi,
+      marker: (s, style) => new Ship([s.lat, s.lon], { ...style, radius: 6, direction: shipDirection(s) }),
+      popup: shipPopup,
+      status: (data) => {
+        const shown = fmtInt(data.ships.length) + " ships";
+        // The server sends the most recent few thousand; say so instead of silently dropping the rest.
+        return data.total > data.ships.length ? shown + " of " + fmtInt(data.total) + " (zoom in for all)" : shown;
+      },
+      source: (data) => [sourceLink(data, data.source), data.configured ? "" : " (Baltic Sea only)"],
+      // Extra lines under the status: setup steps without a key, or why the aisstream view is still filling in.
+      note: (data) => {
+        if (!data.configured) {
+          const a = el("a", "", "aisstream.io");
+          a.href = "https://aisstream.io";
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          return ["Worldwide ships need a free key: sign in at ", a, ", create an API key, put it in .env as ",
+                  el("code", "", "AISSTREAM_API_KEY"), " and restart the server."];
+        }
+        if (data.error) return [data.error + "."];
+        if (data.started && Date.now() / 1000 - data.started < 300) {
+          return ["Ships appear as they report: moving ones within seconds, anchored ones within a few minutes."];
+        }
+        return null;
       },
     },
   };
@@ -97,7 +183,7 @@ var LiveMap = (function () {
   let isOpen = false;
   let timer = null;
   let moveTimer = null;
-  const enabled = { flights: true, ...load("map.layers", {}) };
+  const enabled = { flights: true, ships: true, ...load("map.layers", {}) };
   // name -> {group, seq, data, fetchedAt, items: Map(key -> item), pausedUntil, message}
   const live = {};
   let selected = null;  // {layer, key, popup}
@@ -171,6 +257,12 @@ var LiveMap = (function () {
                     ...layer.source(s.data));
       }
       parts.push(line);
+      const note = s.data && !s.message && layer.note && layer.note(s.data);
+      if (note) {
+        const p = el("p", "map-status-line map-status-note");
+        p.append(...note);
+        parts.push(p);
+      }
     });
     if (!parts.length) parts.push(el("p", "map-status-line", "Turn on a layer to see live positions."));
     statusBox.replaceChildren(...parts);

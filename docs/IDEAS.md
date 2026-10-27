@@ -31,12 +31,14 @@ Features that need no paid key. They're built one at a time in the suggested ord
    wanted for more credits. New `sources/flights.py`, `/api/flights?bbox=`. Command `FLT` (and `MAP`). Built as a
    full-width view from a "Map" button in the top bar (`frontend/js/map.js`), polling once a minute per credit an
    update costs, so an open map uses about 1 credit a minute.
-9. **Ships**: worldwide AIS positions from aisstream.io, which needs a **free account and API key** (`AISSTREAM_API_KEY`
+9. **(done)** **Ships**: worldwide AIS positions from aisstream.io, which needs a **free account and API key** (`AISSTREAM_API_KEY`
    in `.env`). The user agreed (2026-10-25) to build it now and add the key later. Until then the layer shows setup
    steps, like Macro does without FRED. aisstream is a WebSocket stream (reportedly one connection per key), not a
    polling API, so the backend keeps one connection for the visible area and serves the latest positions. Meanwhile,
    Finland's Digitraffic (`meri.digitraffic.fi/api/ais/v1/locations`, no key, Baltic only, send a `Digitraffic-User`
-   header) can fill in. New `sources/ships.py`, `/api/ships?bbox=`. Command `SHIP`.
+   header) can fill in. New `sources/ships.py`, `/api/ships?bbox=`. Command `SHIP`. Built 2026-10-27: Digitraffic
+   was checked live (about 900 ships); the aisstream path is tested with a fake stream and a bad-key handshake only,
+   so check it once the real key is in `.env`.
 10. **Trains**: there's no free worldwide live-train source. The user chose (2026-10-25) to start with the free, no-key ones:
     US/Canada via the unofficial Amtraker API (`api-v3.amtraker.com/v3/trains`: Amtrak, VIA Rail, Brightline) and
     Finland via Digitraffic (`rata.digitraffic.fi/api/v1/train-locations/latest`, official, send a `Digitraffic-User`

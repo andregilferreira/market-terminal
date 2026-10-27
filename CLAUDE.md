@@ -19,8 +19,8 @@ only while alerts are waiting. Notification permission is requested on the click
 symbol's own currency (no FX conversion). Ownership loads holders and insider trades separately, so non-SEC stocks (e.g. SAP.DE) still show
 holders. `scrollToPending()` lets commands such as `DVD`, `ANR` and `HDS` jump to a section once it has rendered.
 The live map (`map.js`, `LiveMap` global) replaces the markets layout while open (`setMapOpen` in `app.js`; picking a
-ticker or a non-map command closes it). Each entry in its `LAYERS` table (flights now; ships and trains next) defines
-fetch, marker, popup and status, and polls only while the map is open and the tab visible. Leaflet is loaded with
+ticker or a non-map command closes it). Each entry in its `LAYERS` table (flights and ships; trains next) defines
+fetch, marker, popup, status and an optional note line, and polls only while the map is open and the tab visible. Leaflet is loaded with
 `L_DISABLE_3D` and tile `will-change` off, because per-tile GPU layers showed hairline seams at 135% display scaling.
 
 ## Stack and commands
@@ -72,6 +72,12 @@ fetch, marker, popup and status, and polls only while the map is open and the ta
 - OpenSky flights (`flights.py`): anonymous, about 400 credits a day; a request costs 1–4 credits by box area. The box
   is snapped outward to whole degrees and cached 60 s; a 429 (allowance used up) maps to 429 with `retry_after`, and
   the map pauses that layer until then. Aircraft on the ground are left out.
+- Ships (`ships.py`): with `AISSTREAM_API_KEY`, aisstream.io's WebSocket (one connection per key) runs on a background
+  thread subscribed to the last requested box (padded 1° and snapped, so small pans don't resubscribe), keeps the
+  latest report per MMSI in memory (not the SQLite cache: it's a stream) and closes after 5 idle minutes. aisstream
+  answers a bad key by closing the connection silently, so 3 drops in a row with no data mark the key rejected (502
+  until restart). Without a key, Digitraffic's Baltic feed (send `Digitraffic-User`) is fetched whole, cached 60 s
+  (vessel names hourly) and filtered by box. Reports older than an hour are dropped; at most 5,000 ships are returned.
 - Claude API (paid): run AI only on an explicit user click, cache results forever, and label them
   "AI-generated, check sources". Check the `claude-api` skill for the current model id and SDK usage.
 

@@ -209,6 +209,7 @@
     HEAT: { label: "Heatmap", run: () => setLeftView("heatmap") },
     MAP: { label: "Live map", map: true, run: () => setMapOpen(true) },
     FLT: { label: "Live flights", map: true, run: () => setMapOpen(true, "flights") },
+    SHIP: { label: "Live ships", map: true, run: () => setMapOpen(true, "ships") },
     HELP: { label: "List commands", run: () => showHelp() },
   };
   COMMANDS["?"] = COMMANDS.HELP;
