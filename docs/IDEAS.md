@@ -2,7 +2,7 @@
 
 Features that need no paid key. They're built one at a time in the suggested order, with a commit after each. Done items are marked **(done)**.
 
-**Done:** command bar, technical indicators, insider trading, portfolio tracker, earnings & dividends + analyst ratings, big investors, options chain, yield curve, compare chart, price alerts, market heatmap.
+**Done:** command bar, technical indicators, insider trading, portfolio tracker, earnings & dividends + analyst ratings, big investors, options chain, yield curve, compare chart, price alerts, market heatmap, live map with flights.
 
 **Still to do, in this order** (one commit each):
 1. **(done)** **Earnings & dividends + analyst ratings**: new `backend/sources/company.py` (yfinance), `/api/earnings` and
@@ -22,13 +22,15 @@ Features that need no paid key. They're built one at a time in the suggested ord
    watchlist (`bba.alerts`). Checked on every quote refresh, also in a background tab while alerts are waiting. Command `ALRT`.
 7. **(done)** **Market heatmap**: the watchlist as equal-size tiles in the left panel's Heatmap view, shaded green/red by
    the day's move (full color at ±3%, text contrast checked in both themes). Command `HEAT`.
-8. **Live map + flights**: one shared map view for items 8–10 (Leaflet with OpenStreetMap tiles; pin the CDN version,
+8. **(done)** **Live map + flights**: one shared map view for items 8–10 (Leaflet with OpenStreetMap tiles; pin the CDN version,
    show the OSM attribution, and respect its tile usage policy), with Flights/Ships/Trains layer toggles. Flights come
    from the OpenSky Network REST API (`/states/all`), anonymous with no key. Anonymous access gets about 400 credits a
    day and 10-second resolution. Cost grows with area (1 credit for a small box, 4 for the whole world), so query only
    the visible map bounds, cache server-side, and poll only while the map is open. Checked on 2026-10-25: it answers
    script requests. Basic auth was dropped in March 2026 (OAuth2 client credentials only), if a free account is ever
-   wanted for more credits. New `sources/flights.py`, `/api/flights?bbox=`. Command `FLT`.
+   wanted for more credits. New `sources/flights.py`, `/api/flights?bbox=`. Command `FLT` (and `MAP`). Built as a
+   full-width view from a "Map" button in the top bar (`frontend/js/map.js`), polling once a minute per credit an
+   update costs, so an open map uses about 1 credit a minute.
 9. **Ships**: worldwide AIS positions from aisstream.io, which needs a **free account and API key** (`AISSTREAM_API_KEY`
    in `.env`). The user agreed (2026-10-25) to build it now and add the key later. Until then the layer shows setup
    steps, like Macro does without FRED. aisstream is a WebSocket stream (reportedly one connection per key), not a

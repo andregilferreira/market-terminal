@@ -134,6 +134,7 @@ button, input, select { font: inherit; color: inherit; }
 
 /* Market overview strip */
 .snapshot {
+  flex: none;  /* keep its height on short windows instead of shrinking to the scrollbar */
   display: flex;
   gap: 4px;
   padding: 6px 12px;
@@ -572,6 +573,36 @@ button, input, select { font: inherit; color: inherit; }
 .setup-note p:last-child { margin: 0; }
 .setup-note a { color: var(--accent); }
 
+/* Live map: takes the markets layout's place while open */
+.map-view { flex: 1; margin: 12px; min-height: 520px; overflow: hidden; }
+.map-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px 14px;
+               border-bottom: 1px solid var(--border); }
+.map-status { margin-left: auto; color: var(--muted); font-size: 12px; text-align: right; }
+.map-status-line { margin: 0; }
+.map-status a { color: var(--accent); }
+.map { flex: 1; min-height: 0; background: var(--bg); font-family: var(--font-text); }
+.map .leaflet-popup-content-wrapper, .map .leaflet-popup-tip { background: var(--panel); color: var(--text);
+                                                               border-radius: var(--radius); box-shadow: none;
+                                                               border: 1px solid var(--border); }
+.map .leaflet-popup-content { margin: 10px 12px; font-size: 13px; }
+.map .leaflet-popup-close-button { color: var(--muted); }
+.map .leaflet-bar a { background: var(--panel); color: var(--text); border-color: var(--border); }
+.map .leaflet-bar a:hover { background: var(--bg); }
+.map .leaflet-control-attribution { background: var(--panel); color: var(--muted); }
+.map .leaflet-control-attribution a { color: var(--accent); }
+/* Like the 3D transforms turned off in index.html, Leaflet's will-change puts each tile on its own GPU layer, which
+   leaves hairline seams between tiles at fractional display scaling (e.g. 135%). Tiles still fade in without it. */
+.map .leaflet-tile { will-change: auto; }
+.map-popup strong { font-size: 14px; }
+.map-popup dl { display: grid; grid-template-columns: auto auto; gap: 2px 14px; margin: 8px 0 0; }
+.map-popup dt { color: var(--muted); }
+.map-popup dd { margin: 0; text-align: right; }
+/* OSM only serves light tiles: invert them in dark mode (labels stay readable, water turns dark). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9); }
+}
+:root[data-theme="dark"] .map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9); }
+
 .footer { padding: 0 16px 12px; color: var(--muted); font-size: 12px; }
 
 /* Narrower screens: side panel drops below, then everything stacks. */
@@ -580,6 +611,7 @@ button, input, select { font: inherit; color: inherit; }
   .layout { grid-template-columns: 220px minmax(0, 1fr); grid-template-rows: auto; }
   #watchlist, #chart-panel { height: 560px; }
   #side { grid-column: 1 / -1; min-height: 240px; }
+  .map-view { height: 640px; flex: none; }
 }
 @media (max-width: 720px) {
   .topbar { flex-wrap: wrap; gap: 10px; padding: 10px 16px; }
@@ -591,6 +623,8 @@ button, input, select { font: inherit; color: inherit; }
   .layout { grid-template-columns: minmax(0, 1fr); padding: 12px 16px; }
   #watchlist { height: auto; max-height: 280px; }
   #chart-panel { height: 480px; }
+  .map-view { margin: 12px 16px; height: 520px; }
+  .map-status { margin-left: 0; text-align: left; }
   /* No hover on touch screens: give the remove button its own column instead of overlaying the price. */
   .watchlist li { grid-template-columns: minmax(0, 1fr) auto 28px; }
   .watchlist .remove { position: static; transform: none; display: block; grid-column: 3; grid-row: 1 / 3;

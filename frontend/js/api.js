@@ -6,6 +6,7 @@ var Api = (function () {
       const body = await res.json().catch(() => ({}));
       const err = new Error(body.detail || path + " -> HTTP " + res.status);
       err.status = res.status;
+      err.body = body;
       throw err;
     }
     return res.json();
@@ -32,6 +33,7 @@ var Api = (function () {
     analysts: (symbol) => get("/api/analysts/" + enc(symbol)),
     holders: (symbol) => get("/api/holders/" + enc(symbol)),
     options: (symbol, expiry) => get("/api/options/" + enc(symbol) + (expiry ? "?expiry=" + enc(expiry) : "")),
+    flights: (bbox) => get("/api/flights?bbox=" + enc(bbox)),
     // TODO Phase 4: researchNews(articles), researchFiling(symbol, url)
   };
 })();

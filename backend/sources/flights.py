@@ -1,0 +1,77 @@
+"""Live aircraft positions from the OpenSky Network REST API (free, anonymous, no key).
+
+Anonymous use gets about 400 credits a day at 10-second resolution. A request costs 1 credit for a box up to 25 square
+degrees, 2 up to 100, 3 up to 400 and 4 beyond that, so only the visible map area is asked for. The box is snapped
+outward to whole degrees so small pans hit the same cache entry, which lives as long as the frontend's poll interval.
+"""
+
+import math
+
+import httpx
+
+from backend import cache
+
+URL = "https://opensky-network.org/api/states/all"
+SITE = "https://opensky-network.org"
+TTL_FLIGHTS = 60
+
+
+class FlightsError(Exception):
+    """OpenSky failed or returned something unusable."""
+
+
+class FlightsRateLimited(Exception):
+    """The anonymous daily credit allowance is used up."""
+
+    def __init__(self, retry_after: int | None):
+        super().__init__("OpenSky's daily limit for anonymous use is used up")
+        self.retry_after = retry_after
+
+
+def snap_bbox(lamin: float, lomin: float, lamax: float, lomax: float) -> tuple[int, int, int, int]:
+    """Round outward to whole degrees and clamp to valid coordinates."""
+    return (max(-90, math.floor(lamin)), max(-180, math.floor(lomin)),
+            min(90, math.ceil(lamax)), min(180, math.ceil(lomax)))
+
+
+def credits(bbox: tuple[int, int, int, int]) -> int:
+    """What OpenSky charges for one request over this box."""
+    area = (bbox[2] - bbox[0]) * (bbox[3] - bbox[1])
+    return 1 if area <= 25 else 2 if area <= 100 else 3 if area <= 400 else 4
+
+
+def _parse(state: list) -> dict | None:
+    # State vector fields by index: see https://openskynetwork.github.io/opensky-api/rest.html
+    lon, lat, on_ground = state[5], state[6], state[8]
+    if lon is None or lat is None or on_ground:
+        return None
+    return {"icao24": state[0], "callsign": (state[1] or "").strip(), "country": state[2],
+            "lat": lat, "lon": lon, "altitude_m": state[13] if state[13] is not None else state[7],
+            "speed_ms": state[9], "heading": state[10], "vertical_ms": state[11], "squawk": state[14]}
+
+
+def get_flights(lamin: float, lomin: float, lamax: float, lomax: float) -> dict:
+    """Airborne aircraft inside the box: {time, bbox, credits, remaining, flights: [...], url}."""
+    bbox = snap_bbox(lamin, lomin, lamax, lomax)
+
+    def fetch():
+        try:
+            response = httpx.get(URL, params=dict(zip(("lamin", "lomin", "lamax", "lomax"), bbox)), timeout=20)
+        except httpx.HTTPError as exc:
+            raise FlightsError(f"OpenSky request failed: {exc}") from exc
+        if response.status_code == 429:
+            retry = response.headers.get("X-Rate-Limit-Retry-After-Seconds")
+            raise FlightsRateLimited(int(retry) if retry and retry.isdigit() else None)
+        if response.status_code != 200:
+            raise FlightsError(f"OpenSky returned HTTP {response.status_code}")
+        try:
+            data = response.json()
+        except ValueError as exc:
+            raise FlightsError("OpenSky returned invalid JSON") from exc
+        remaining = response.headers.get("X-Rate-Limit-Remaining")
+        flights = [f for f in map(_parse, data.get("states") or []) if f]
+        return {"time": data.get("time"), "bbox": list(bbox), "credits": credits(bbox),
+                "remaining": int(remaining) if remaining and remaining.isdigit() else None,
+                "flights": flights, "url": SITE}
+
+    return cache.remember("flights:" + ",".join(map(str, bbox)), TTL_FLIGHTS, fetch)

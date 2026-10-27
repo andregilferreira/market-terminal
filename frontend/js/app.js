@@ -91,6 +91,20 @@
   });
   media.addEventListener("change", () => PriceChart.applyColors());
 
+  // ---- Live map (map.js): replaces the markets layout while open ----
+  let mapOpen = false;
+  function setMapOpen(open, layer) {
+    if (open === mapOpen && !layer) return;
+    mapOpen = open;
+    document.querySelector(".layout").hidden = open;
+    $("map-view").hidden = !open;
+    $("map-btn").textContent = open ? "Markets" : "Map";
+    $("map-btn").setAttribute("aria-pressed", String(open));
+    if (open) LiveMap.open($("map"), $("map-layers"), $("map-status"), layer);
+    else LiveMap.close();
+  }
+  $("map-btn").addEventListener("click", () => setMapOpen(!mapOpen));
+
   // ---- Search ----
   const searchInput = $("search");
   const resultsList = $("search-results");
@@ -193,6 +207,8 @@
     ECO: { label: "Macro", run: () => showTab("macro") },
     PORT: { label: "Portfolio", run: () => setLeftView("portfolio") },
     HEAT: { label: "Heatmap", run: () => setLeftView("heatmap") },
+    MAP: { label: "Live map", map: true, run: () => setMapOpen(true) },
+    FLT: { label: "Live flights", map: true, run: () => setMapOpen(true, "flights") },
     HELP: { label: "List commands", run: () => showHelp() },
   };
   COMMANDS["?"] = COMMANDS.HELP;
@@ -215,6 +231,7 @@
     return COMMANDS[c.code].label + (c.arg ? " (" + c.arg + ")" : "");
   }
   function runCommand(c) {
+    if (!COMMANDS[c.code].map) setMapOpen(false);
     COMMANDS[c.code].run(c.symbol, c.arg);
   }
   function openTab(tab, symbol) {
@@ -866,6 +883,7 @@
 
   // ---- Selection ----
   function selectSymbol(symbol, name) {
+    setMapOpen(false);  // picking a ticker (search, snapshot strip) goes back to the markets view
     symbol = symbol.toUpperCase();
     state.symbol = symbol;
     save("symbol", symbol);

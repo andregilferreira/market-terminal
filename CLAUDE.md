@@ -18,6 +18,10 @@ quote refresh; alert symbols join the batched quote request, and the refresh tim
 only while alerts are waiting. Notification permission is requested on the click that creates an alert. Portfolio values stay in each
 symbol's own currency (no FX conversion). Ownership loads holders and insider trades separately, so non-SEC stocks (e.g. SAP.DE) still show
 holders. `scrollToPending()` lets commands such as `DVD`, `ANR` and `HDS` jump to a section once it has rendered.
+The live map (`map.js`, `LiveMap` global) replaces the markets layout while open (`setMapOpen` in `app.js`; picking a
+ticker or a non-map command closes it). Each entry in its `LAYERS` table (flights now; ships and trains next) defines
+fetch, marker, popup and status, and polls only while the map is open and the tab visible. Leaflet is loaded with
+`L_DISABLE_3D` and tile `will-change` off, because per-tile GPU layers showed hairline seams at 135% display scaling.
 
 ## Stack and commands
 
@@ -65,6 +69,9 @@ holders. `scrollToPending()` lets commands such as `DVD`, `ANR` and `HDS` jump t
   silently return an empty expiry list for a real stock, so an empty list is retried once and cached for 1 minute only.
 - Treasury yield curve (`treasury.py`): the XML feed at `home.treasury.gov/.../pages/xml?data=daily_treasury_yield_curve`
   is fetched per month; past months are cached forever, the current one hourly. The CSV download timed out for scripts.
+- OpenSky flights (`flights.py`): anonymous, about 400 credits a day; a request costs 1–4 credits by box area. The box
+  is snapped outward to whole degrees and cached 60 s; a 429 (allowance used up) maps to 429 with `retry_after`, and
+  the map pauses that layer until then. Aircraft on the ground are left out.
 - Claude API (paid): run AI only on an explicit user click, cache results forever, and label them
   "AI-generated, check sources". Check the `claude-api` skill for the current model id and SDK usage.
 

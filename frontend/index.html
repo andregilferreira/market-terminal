@@ -7,6 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <!-- Leaflet (BSD-2-Clause), pinned version; map.js relies on its 1.9 canvas internals -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -18,6 +20,7 @@
       <ul id="search-results" class="search-results" role="listbox" hidden></ul>
     </div>
     <div class="topbar-actions">
+      <button id="map-btn" class="btn" type="button" aria-pressed="false" title="Live map of flights">Map</button>
       <button id="theme" class="btn" type="button" title="Theme">Auto</button>
     </div>
   </header>
@@ -62,15 +65,28 @@
     </aside>
   </main>
 
-  <footer class="footer">Market data and ticker news from Yahoo Finance via yfinance, delayed. Calendar from Forex Factory, macro data from FRED, company filings from SEC EDGAR. Not investment advice.</footer>
+  <section class="panel map-view" id="map-view" aria-label="Live map" hidden>
+    <div class="map-toolbar">
+      <div id="map-layers" class="ranges" role="group" aria-label="Map layers"></div>
+      <div id="map-status" class="map-status"></div>
+    </div>
+    <div id="map" class="map"></div>
+  </section>
+
+  <footer class="footer">Market data and ticker news from Yahoo Finance via yfinance, delayed. Calendar from Forex Factory, macro data from FRED, company filings from SEC EDGAR, flights from the OpenSky Network. Not investment advice.</footer>
 
   <!-- TradingView Lightweight Charts (Apache-2.0), pinned version -->
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+  <!-- 3D transforms put every map tile on its own GPU layer, which shows hairline seams at fractional display
+       scaling (e.g. 135%); plain positioning avoids them. Zooming then jumps instead of animating. -->
+  <script>window.L_DISABLE_3D = true;</script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="js/api.js"></script>
   <script src="js/indicators.js"></script>
   <script src="js/chart.js"></script>
   <script src="js/sparkline.js"></script>
   <script src="js/curve.js"></script>
+  <script src="js/map.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
