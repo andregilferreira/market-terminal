@@ -22,6 +22,9 @@ The live map (`map.js`, `LiveMap` global) replaces the markets layout while open
 ticker or a non-map command closes it). Each entry in its `LAYERS` table (flights, ships, trains) defines
 fetch, marker, popup, status and an optional note line, and polls only while the map is open and the tab visible. Leaflet is loaded with
 `L_DISABLE_3D` and tile `will-change` off, because per-tile GPU layers showed hairline seams at 135% display scaling.
+The beginner guide is a `<dialog id="guide">` written in `index.html`; update its text whenever a feature, command,
+data source or key changes. It opens from the Guide button or `GUIDE` (`overlay: true`, so it doesn't close the map),
+and is offered once in a toast on the first visit (`bba.guideSeen`).
 
 ## Stack and commands
 

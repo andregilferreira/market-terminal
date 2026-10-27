@@ -45,7 +45,7 @@ Features that need no paid key. They're built one at a time in the suggested ord
     header). Both answered script requests on 2026-10-25. **UK (note for later):** Network Rail's open data feeds
     cover Great Britain but need a free registration, so they're not built until the user signs up. New
     `sources/trains.py`, `/api/trains?bbox=`. Command `TRN`.
-11. **Beginner guide** (last, so it describes the finished app): a "Guide" button in the top bar opening a short
+11. **(done)** **Beginner guide** (last, so it describes the finished app): a "Guide" button in the top bar opening a short
     walkthrough for someone new: what each panel and tab shows, how to search and use the command bar, the watchlist and
     portfolio, reading the chart and indicators, where the data comes from and how delayed it is, and which features
     need a key (FRED, aisstream). It should also be reachable from the command bar (`GUIDE`) and offered once on first

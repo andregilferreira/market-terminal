@@ -105,6 +105,26 @@
   }
   $("map-btn").addEventListener("click", () => setMapOpen(!mapOpen));
 
+  // ---- Guide: a dialog for new users, offered once on the first visit (bba.guideSeen) ----
+  const guide = $("guide");
+  function openGuide() {
+    save("guideSeen", true);
+    if (!guide.open) guide.showModal();
+    guide.querySelector(".guide-body").scrollTop = 0;
+  }
+  $("guide-btn").addEventListener("click", openGuide);
+  guide.querySelector("[data-close]").addEventListener("click", () => guide.close());
+  guide.addEventListener("click", (e) => { if (e.target === guide) guide.close(); });  // the backdrop
+  function offerGuide() {
+    if (load("guideSeen", false)) return;
+    save("guideSeen", true);
+    const open = el("button", "btn", "Open the guide");
+    open.addEventListener("click", () => { open.closest(".toast").remove(); openGuide(); });
+    const offer = showToast("New here? A short guide explains each panel, the commands and where the data comes from.");
+    offer.append(el("div", "toast-actions"));
+    offer.lastChild.append(open);
+  }
+
   // ---- Search ----
   const searchInput = $("search");
   const resultsList = $("search-results");
@@ -211,6 +231,7 @@
     FLT: { label: "Live flights", map: true, run: () => setMapOpen(true, "flights") },
     SHIP: { label: "Live ships", map: true, run: () => setMapOpen(true, "ships") },
     TRN: { label: "Live trains", map: true, run: () => setMapOpen(true, "trains") },
+    GUIDE: { label: "Guide for new users", overlay: true, run: () => openGuide() },
     HELP: { label: "List commands", run: () => showHelp() },
   };
   COMMANDS["?"] = COMMANDS.HELP;
@@ -233,7 +254,7 @@
     return COMMANDS[c.code].label + (c.arg ? " (" + c.arg + ")" : "");
   }
   function runCommand(c) {
-    if (!COMMANDS[c.code].map) setMapOpen(false);
+    if (!COMMANDS[c.code].map && !COMMANDS[c.code].overlay) setMapOpen(false);
     COMMANDS[c.code].run(c.symbol, c.arg);
   }
   function openTab(tab, symbol) {
@@ -382,6 +403,7 @@
     toast.append(close);
     box.append(toast);
     setTimeout(() => toast.remove(), 15000);
+    return toast;
   }
 
   function renderAlerts() {
@@ -1774,6 +1796,7 @@
   started = true;
   refreshQuotes();
   refreshSnapshot();
+  offerGuide();
 
   setInterval(() => {
     // A background tab still checks prices when alerts are waiting; everything else waits for the tab to show.

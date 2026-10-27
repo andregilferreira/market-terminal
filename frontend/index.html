@@ -21,6 +21,7 @@
     </div>
     <div class="topbar-actions">
       <button id="map-btn" class="btn" type="button" aria-pressed="false" title="Live map of flights, ships and trains">Map</button>
+      <button id="guide-btn" class="btn" type="button" title="Guide for new users (GUIDE)">Guide</button>
       <button id="theme" class="btn" type="button" title="Theme">Auto</button>
     </div>
   </header>
@@ -72,6 +73,111 @@
     </div>
     <div id="map" class="map"></div>
   </section>
+
+  <dialog id="guide" class="guide" aria-labelledby="guide-title">
+    <header class="guide-head">
+      <h2 id="guide-title">Guide</h2>
+      <button class="toast-close guide-close" type="button" data-close title="Close (Esc)">&times;</button>
+    </header>
+    <div class="guide-body">
+      <p class="guide-lead">A quick tour for someone new. Your watchlist, portfolio and alerts are saved in this
+        browser only.</p>
+
+      <h3>The screen</h3>
+      <ul>
+        <li><b>Top bar</b>: the search box (also the command bar), <b>Map</b> for the live map, <b>Guide</b>, and the
+          theme button (click to cycle Auto, which follows your system, Light and Dark).</li>
+        <li><b>Market strip</b>: major indices, currencies, yields, gold, oil and bitcoin. Click one to chart it.</li>
+        <li><b>Left panel</b>: switch between <b>Watchlist</b>, <b>Portfolio</b> and <b>Heatmap</b>.</li>
+        <li><b>Middle</b>: the quote and chart for the symbol you picked.</li>
+        <li><b>Right panel</b>: tabs for News, Calendar, Macro, Company and Research.</li>
+      </ul>
+
+      <h3>Finding a stock</h3>
+      <p>Type a company name or ticker in the search box (<span class="num">apple</span> or
+        <span class="num">AAPL</span>), use the arrow keys to pick a result and press Enter. Non-US listings carry a
+        suffix, such as <span class="num">SAP.DE</span> for Frankfurt; currencies look like
+        <span class="num">EURUSD=X</span> and crypto like <span class="num">BTC-USD</span>.</p>
+
+      <h3>Commands</h3>
+      <p>Type a ticker, then a short code, then Enter. A code on its own acts on the symbol already open.</p>
+      <dl class="guide-codes">
+        <dt class="num">NVDA GP 1Y</dt><dd>Chart over one year (1D, 5D, 1M, 6M, 1Y, 5Y)</dd>
+        <dt class="num">AAPL FA</dt><dd>Financials from SEC filings</dd>
+        <dt class="num">AAPL ERN</dt><dd>Earnings (DVD for dividends, ANR for analyst ratings)</dd>
+        <dt class="num">AAPL INS</dt><dd>Insider trades (HDS for big investors)</dd>
+        <dt class="num">AAPL OMON</dt><dd>Options chain and expected move</dd>
+        <dt class="num">MSFT COMP</dt><dd>Add MSFT to the chart as a comparison</dd>
+        <dt class="num">AAPL ALRT</dt><dd>Set a price alert</dd>
+        <dt class="num">N · CAL · ECO</dt><dd>News, economic calendar, macro</dd>
+        <dt class="num">PORT · HEAT</dt><dd>Portfolio, heatmap</dd>
+        <dt class="num">MAP · FLT · SHIP · TRN</dt><dd>Live map, with flights, ships or trains turned on</dd>
+        <dt class="num">?</dt><dd>The full list of commands (GUIDE opens this page)</dd>
+      </dl>
+
+      <h3>Watchlist, alerts and portfolio</h3>
+      <ul>
+        <li><b>Watchlist</b>: press <b>+ Watchlist</b> in the quote header to add the open symbol; hover a row and press
+          &times; to remove it.</li>
+        <li><b>Alerts</b>: the bell in the quote header sets a target price. When it's crossed you get a browser
+          notification (if you allow them) and a message in the corner. Alerts are listed under the watchlist.</li>
+        <li><b>Portfolio</b>: enter a symbol, the number of shares and the price you paid per share. It shows the value,
+          today's change and your total gain. Values stay in each stock's own currency.</li>
+        <li><b>Heatmap</b>: your watchlist as tiles, green for up today and red for down.</li>
+      </ul>
+
+      <h3>Reading the chart</h3>
+      <ul>
+        <li>Each candle is one period (a day on 6M, a few minutes on 1D). Green closed higher than it opened, red lower.
+          The thin lines show the high and low; the bars at the bottom are volume (shares traded).</li>
+        <li><b>MA20, MA50, MA200</b> are moving averages: the average closing price over the last 20, 50 or 200 bars.
+          They smooth out the noise; price above a rising MA200 is often read as a long-term uptrend.</li>
+        <li><b>RSI</b> (0 to 100) measures how strong recent moves were. Above 70 is often called overbought, below 30
+          oversold. It's a hint, not a signal.</li>
+        <li><b>Compare</b> shows up to four other symbols as percent change from the same starting point, so different
+          prices can be compared fairly.</li>
+        <li>Hover the chart to read exact values in the legend.</li>
+      </ul>
+
+      <h3>The right-hand tabs</h3>
+      <ul>
+        <li><b>News</b>: market headlines, or news for the open symbol. Each item links to its source.</li>
+        <li><b>Calendar</b>: economic releases, filtered by impact and currency. It shows the forecast and the previous
+          figure (the feed has no actual results).</li>
+        <li><b>Macro</b>: the US Treasury yield curve, plus inflation, jobs and growth charts once a FRED key is set.</li>
+        <li><b>Company</b>: Financials (US companies that file with the SEC), Earnings, Ownership, and Options (US stocks
+          and ETFs).</li>
+        <li><b>Research</b>: AI research notes, not available yet.</li>
+      </ul>
+
+      <h3>The live map</h3>
+      <p>Press <b>Map</b> (or type MAP) to swap the markets view for a world map; press <b>Markets</b> to go back.
+        Turn <b>Flights</b>, <b>Ships</b> and <b>Trains</b> on or off at the top, and click any marker for details. The
+        map only asks for the area on screen and updates about once a minute while it's open.</p>
+
+      <h3>Where the data comes from</h3>
+      <ul>
+        <li>Prices, charts, company news and options: Yahoo Finance, <b>delayed</b> (often by 15 minutes, sometimes
+          more) and refreshed every minute here. Don't use it for split-second trading.</li>
+        <li>Market news: CNBC, MarketWatch, the Fed and the ECB, refreshed every 10 minutes.</li>
+        <li>Calendar: Forex Factory. Macro: FRED and the US Treasury. Filings and insider trades: SEC EDGAR.</li>
+        <li>Flights: OpenSky Network (limited free daily allowance). Ships: Digitraffic, or aisstream.io with a key.
+          Trains: Amtraker (US and Canada) and Digitraffic (Finland).</li>
+      </ul>
+      <p class="muted">This is a learning tool, not investment advice.</p>
+
+      <h3>Features that need a free key</h3>
+      <p>Keys go in the <span class="num">.env</span> file in the project folder. Restart the server after adding one.</p>
+      <ul>
+        <li><b>FRED</b> (Macro charts): get a key at
+          <a href="https://fred.stlouisfed.org/docs/api/api_key.html" target="_blank" rel="noopener noreferrer">fred.stlouisfed.org</a>
+          and set <span class="num">FRED_API_KEY</span>.</li>
+        <li><b>aisstream.io</b> (ships worldwide instead of the Baltic only): sign in at
+          <a href="https://aisstream.io" target="_blank" rel="noopener noreferrer">aisstream.io</a>, create an API key
+          and set <span class="num">AISSTREAM_API_KEY</span>.</li>
+      </ul>
+    </div>
+  </dialog>
 
   <footer class="footer">Market data and ticker news from Yahoo Finance via yfinance, delayed. Calendar from Forex Factory, macro data from FRED, company filings from SEC EDGAR, flights from the OpenSky Network, ships from Digitraffic or aisstream.io, trains from Amtraker and Digitraffic. Not investment advice.</footer>
 
