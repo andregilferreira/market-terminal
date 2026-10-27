@@ -39,7 +39,7 @@ Features that need no paid key. They're built one at a time in the suggested ord
    header) can fill in. New `sources/ships.py`, `/api/ships?bbox=`. Command `SHIP`. Built 2026-10-27: Digitraffic
    was checked live (about 900 ships); the aisstream path is tested with a fake stream and a bad-key handshake only,
    so check it once the real key is in `.env`.
-10. **Trains**: there's no free worldwide live-train source. The user chose (2026-10-25) to start with the free, no-key ones:
+10. **(done)** **Trains**: there's no free worldwide live-train source. The user chose (2026-10-25) to start with the free, no-key ones:
     US/Canada via the unofficial Amtraker API (`api-v3.amtraker.com/v3/trains`: Amtrak, VIA Rail, Brightline) and
     Finland via Digitraffic (`rata.digitraffic.fi/api/v1/train-locations/latest`, official, send a `Digitraffic-User`
     header). Both answered script requests on 2026-10-25. **UK (note for later):** Network Rail's open data feeds

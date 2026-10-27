@@ -19,7 +19,7 @@ only while alerts are waiting. Notification permission is requested on the click
 symbol's own currency (no FX conversion). Ownership loads holders and insider trades separately, so non-SEC stocks (e.g. SAP.DE) still show
 holders. `scrollToPending()` lets commands such as `DVD`, `ANR` and `HDS` jump to a section once it has rendered.
 The live map (`map.js`, `LiveMap` global) replaces the markets layout while open (`setMapOpen` in `app.js`; picking a
-ticker or a non-map command closes it). Each entry in its `LAYERS` table (flights and ships; trains next) defines
+ticker or a non-map command closes it). Each entry in its `LAYERS` table (flights, ships, trains) defines
 fetch, marker, popup, status and an optional note line, and polls only while the map is open and the tab visible. Leaflet is loaded with
 `L_DISABLE_3D` and tile `will-change` off, because per-tile GPU layers showed hairline seams at 135% display scaling.
 
@@ -78,6 +78,10 @@ fetch, marker, popup, status and an optional note line, and polls only while the
   answers a bad key by closing the connection silently, so 3 drops in a row with no data mark the key rejected (502
   until restart). Without a key, Digitraffic's Baltic feed (send `Digitraffic-User`) is fetched whole, cached 60 s
   (vessel names hourly) and filtered by box. Reports older than an hour are dropped; at most 5,000 ships are returned.
+- Trains (`trains.py`), no keys: Amtraker (unofficial; Amtrak, VIA, Brightline; only `Active` trains, delay = next
+  `Enroute` stop's estimated minus scheduled arrival) and Digitraffic Finland (REST positions + one GraphQL query for
+  type, route and delay, matched on number/departure date; details optional). Each feed is fetched whole, cached
+  60 s (details 5 min) and filtered by box; one failing source is skipped and listed in `failed`. GB needs Network Rail.
 - Claude API (paid): run AI only on an explicit user click, cache results forever, and label them
   "AI-generated, check sources". Check the `claude-api` skill for the current model id and SDK usage.
 

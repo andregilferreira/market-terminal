@@ -210,6 +210,7 @@
     MAP: { label: "Live map", map: true, run: () => setMapOpen(true) },
     FLT: { label: "Live flights", map: true, run: () => setMapOpen(true, "flights") },
     SHIP: { label: "Live ships", map: true, run: () => setMapOpen(true, "ships") },
+    TRN: { label: "Live trains", map: true, run: () => setMapOpen(true, "trains") },
     HELP: { label: "List commands", run: () => showHelp() },
   };
   COMMANDS["?"] = COMMANDS.HELP;

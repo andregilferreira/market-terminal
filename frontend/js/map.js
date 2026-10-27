@@ -1,6 +1,6 @@
 // Live map (Leaflet + OpenStreetMap tiles) with toggleable layers. Exposed as the `LiveMap` global.
 // Layers poll only while the map is open and the browser tab is visible, and ask only for the visible area.
-// Persisted in localStorage: bba.map.view ({lat, lng, zoom}) and bba.map.layers ({flights: true, ships: true, ...}).
+// Persisted in localStorage: bba.map.view ({lat, lng, zoom}) and bba.map.layers ({flights: true, ships: true, trains: true}).
 var LiveMap = (function () {
   const POLL_MS = 60 * 1000;  // timer tick, and the backend cache's lifetime
   const MOVE_DEBOUNCE_MS = 600;
@@ -71,6 +71,18 @@ var LiveMap = (function () {
       r._fillStroke(ctx, this);
     },
   });
+  // A train: a small square, so it reads apart from aircraft arrows and ship hulls in any color.
+  const Train = L.CircleMarker.extend({
+    _updatePath() {
+      const r = this._renderer;
+      if (!r._drawing || this._empty()) return;
+      const ctx = r._ctx, p = this._point, s = this._radius * 0.75;
+      ctx.beginPath();
+      ctx.rect(p.x - s, p.y - s, s * 2, s * 2);
+      r._fillStroke(ctx, this);
+    },
+  });
+
   function shipDirection(s) {
     if (s.speed_kn === null || s.speed_kn < 0.5) return null;
     return s.heading !== null ? s.heading : s.course;
@@ -109,6 +121,26 @@ var LiveMap = (function () {
     if (s.imo) rows.push(["IMO", String(s.imo)]);
     rows.push(["Last report", ago < 1 ? "just now" : ago + " min ago"]);
     return popupBox(s.name || "MMSI " + s.mmsi, s.callsign ? "Call sign " + s.callsign : "", rows);
+  }
+
+  function trainPopup(t) {
+    const delay = t.delay_min === null ? "–" : t.delay_min === 0 ? "on time"
+      : Math.abs(t.delay_min) + " min " + (t.delay_min > 0 ? "late" : "early");
+    const speed = t.speed_kmh === null ? "–"
+      : t.region === "us" ? fmtInt(t.speed_kmh / 1.609344) + " mph" : fmtInt(t.speed_kmh) + " km/h";
+    const ago = Math.max(0, Math.round((Date.now() / 1000 - t.time) / 60));
+    const rows = [
+      ["From", t.origin || "–"],
+      ["To", t.destination || "–"],
+      ["Speed", speed],
+      ["Delay", delay],
+    ];
+    if (t.next_stop) rows.push(["Next stop", t.next_stop]);
+    if (t.last_stop) rows.push(["Last stop", t.last_stop]);
+    if (t.category && t.category !== "Passenger") rows.push(["Kind", t.category]);
+    rows.push(["Last report", ago < 1 ? "just now" : ago + " min ago"]);
+    const title = t.region === "us" ? t.name + " " + t.number : t.name;
+    return popupBox(title, t.operator, rows);
   }
 
   function flightPopup(f) {
@@ -174,6 +206,22 @@ var LiveMap = (function () {
         return null;
       },
     },
+    trains: {
+      label: "Trains",
+      color: "--text",
+      fetch: (bbox) => Api.trains(bbox),
+      items: (data) => data.trains,
+      key: (t) => t.id,
+      marker: (t, style) => new Train([t.lat, t.lon], { ...style, radius: 6 }),
+      popup: trainPopup,
+      status: (data) => fmtInt(data.trains.length) + " trains",
+      source: (data) => {
+        const parts = [];
+        data.sources.forEach((s, i) => parts.push(i ? ", " : "", sourceLink(s, s.name)));
+        parts.push(" (US, Canada and Finland only" + (data.failed.length ? "; " + data.failed.join(", ") + " not answering" : "") + ")");
+        return parts;
+      },
+    },
   };
 
   let map = null;
@@ -183,7 +231,7 @@ var LiveMap = (function () {
   let isOpen = false;
   let timer = null;
   let moveTimer = null;
-  const enabled = { flights: true, ships: true, ...load("map.layers", {}) };
+  const enabled = { flights: true, ships: true, trains: true, ...load("map.layers", {}) };
   // name -> {group, seq, data, fetchedAt, items: Map(key -> item), pausedUntil, message}
   const live = {};
   let selected = null;  // {layer, key, popup}

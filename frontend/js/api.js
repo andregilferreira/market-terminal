@@ -35,6 +35,7 @@ var Api = (function () {
     options: (symbol, expiry) => get("/api/options/" + enc(symbol) + (expiry ? "?expiry=" + enc(expiry) : "")),
     flights: (bbox) => get("/api/flights?bbox=" + enc(bbox)),
     ships: (bbox) => get("/api/ships?bbox=" + enc(bbox)),
+    trains: (bbox) => get("/api/trains?bbox=" + enc(bbox)),
     // TODO Phase 4: researchNews(articles), researchFiling(symbol, url)
   };
 })();

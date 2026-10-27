@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend.sources import calendar, company, edgar, flights, macro, market, news, options, ships, treasury
+from backend.sources import calendar, company, edgar, flights, macro, market, news, options, ships, trains, treasury
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 
@@ -47,6 +47,7 @@ def invalid_expiry(request: Request, exc: options.InvalidExpiry) -> JSONResponse
 @app.exception_handler(treasury.TreasuryError)
 @app.exception_handler(flights.FlightsError)
 @app.exception_handler(ships.ShipsError)
+@app.exception_handler(trains.TrainsError)
 def upstream_error(request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(status_code=502, content={"detail": str(exc)})
 
@@ -191,6 +192,12 @@ def live_flights(bbox: str) -> dict:
 def live_ships(bbox: str) -> dict:
     """Ships in a box (south,west,north,east): worldwide with AISSTREAM_API_KEY, else the Baltic from Digitraffic."""
     return ships.get_ships(*_parse_bbox(bbox))
+
+
+@app.get("/api/trains")
+def live_trains(bbox: str) -> dict:
+    """Trains in a box (south,west,north,east): US/Canada from Amtraker and Finland from Digitraffic."""
+    return trains.get_trains(*_parse_bbox(bbox))
 
 
 # TODO Phase 4: POST /api/research/news, POST /api/research/filing
