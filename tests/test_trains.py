@@ -1,6 +1,6 @@
 """Trains source and route, with Amtraker and Digitraffic replaced by fakes (no network)."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -13,7 +13,7 @@ client = TestClient(app)
 
 
 def iso(minutes_from_now: float) -> str:
-    return (datetime.now(timezone.utc) + timedelta(minutes=minutes_from_now)).isoformat()
+    return (datetime.now(UTC) + timedelta(minutes=minutes_from_now)).isoformat()
 
 
 AMTRAKER = {

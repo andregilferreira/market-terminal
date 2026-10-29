@@ -123,7 +123,7 @@ def _digitraffic_ships() -> dict:
                           "heading": _heading(p.get("heading")), "status": NAV_STATUS.get(p.get("navStat"), ""),
                           "time": p["timestampExternal"] / 1000})
         updated = data.get("dataUpdatedTime")
-        return {"time": datetime.fromisoformat(updated.replace("Z", "+00:00")).timestamp() if updated else None,
+        return {"time": datetime.fromisoformat(updated).timestamp() if updated else None,
                 "ships": ships}
 
     data = cache.remember("ships:digitraffic:locations", TTL_LOCATIONS, fetch)
@@ -231,14 +231,14 @@ class Stream:
                             await ws.send(self._subscription())  # a new subscription replaces the old one
                         try:
                             raw = await asyncio.wait_for(ws.recv(), timeout=5)
-                        except asyncio.TimeoutError:
+                        except TimeoutError:
                             continue
                         self.handle(json.loads(raw))
                         self.error, backoff, received, silent_drops = "", 5, True, 0
             except ShipsError as exc:
                 self.rejected = str(exc)  # e.g. a bad key: don't keep reconnecting with it
                 return
-            except Exception as exc:  # dropped connection, DNS, timeout: retry with backoff
+            except Exception as exc:  # noqa: BLE001 - dropped connection, DNS, timeout: retry with backoff
                 if isinstance(exc, websockets.ConnectionClosed) and not received:
                     silent_drops += 1
                     if silent_drops >= SILENT_DROPS_LIMIT:

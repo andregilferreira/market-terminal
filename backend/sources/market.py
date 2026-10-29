@@ -102,7 +102,7 @@ def _details(symbol: str) -> dict:
             details["exchange"] = info.get("fullExchangeName") or info.get("exchange")
             details["currency"] = info.get("currency")
             details["market_cap"] = _num(info.get("marketCap"))
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             pass  # Name and market cap are nice to have; the quote still works without them.
         return details
     return cache.remember(f"details:{symbol}", cache.TTL_DAILY, fetch)

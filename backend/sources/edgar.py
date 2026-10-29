@@ -206,7 +206,7 @@ def _parse_facts(facts: dict) -> dict:
         out = []
         for (start, end), v in sorted(periods.items(), key=lambda kv: kv[0][1])[-count:]:
             revenue = v.get("revenue")
-            margin = lambda m: round(v[m] / revenue * 100, 2) if revenue and v.get(m) is not None else None
+            margin = lambda m, v=v, revenue=revenue: round(v[m] / revenue * 100, 2) if revenue and v.get(m) is not None else None
             out.append({"start": start, "end": end, "revenue": revenue, "gross_profit": v.get("gross_profit"),
                         "operating_income": v.get("operating_income"), "net_income": v.get("net_income"),
                         "eps": v.get("eps"), "gross_margin": margin("gross_profit"),

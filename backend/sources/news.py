@@ -8,7 +8,7 @@ empty in 1.7, so ticker news uses yf.Search instead.
 import html
 import re
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import feedparser
 import httpx
@@ -41,7 +41,7 @@ def _clean(text: str | None) -> str:
 def _iso(struct_time) -> str | None:
     if not struct_time:
         return None
-    return datetime(*struct_time[:6], tzinfo=timezone.utc).isoformat()
+    return datetime(*struct_time[:6], tzinfo=UTC).isoformat()
 
 
 def _fetch_feed(source: str, url: str) -> list[dict]:
@@ -58,7 +58,7 @@ def _feed(source: str, url: str) -> list[dict] | None:
     """One feed's items (cached), or None if it failed. A failed feed is skipped, not fatal."""
     try:
         return cache.remember(f"rss:{source}", cache.TTL_NEWS, lambda: _fetch_feed(source, url))
-    except Exception:
+    except Exception:  # noqa: BLE001 - a failed feed is skipped, not fatal
         return None
 
 
@@ -99,7 +99,7 @@ def get_ticker_news(symbol: str, limit: int = 20) -> list[dict]:
             ts = n.get("providerPublishTime")
             items.append({"title": _clean(n["title"]), "source": n.get("publisher") or "Yahoo Finance",
                           "url": n["link"],
-                          "published": datetime.fromtimestamp(ts, timezone.utc).isoformat() if ts else None,
+                          "published": datetime.fromtimestamp(ts, UTC).isoformat() if ts else None,
                           "summary": ""})
         return _merge(items, limit)
 

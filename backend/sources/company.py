@@ -32,7 +32,7 @@ def _read(errors: list, fn, empty):
     """Call one yfinance accessor; on failure remember the error and return `empty`."""
     try:
         value = fn()
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - any accessor failure only empties its section
         errors.append(exc)
         return empty
     return empty if value is None else value

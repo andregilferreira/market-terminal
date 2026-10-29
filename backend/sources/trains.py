@@ -59,7 +59,7 @@ def _get_json(name: str, url: str, **kwargs):
 
 def _time(text: str | None) -> float | None:
     try:
-        return datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp()
+        return datetime.fromisoformat(text).timestamp()
     except (AttributeError, ValueError):
         return None
 

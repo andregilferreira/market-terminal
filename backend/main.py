@@ -11,7 +11,19 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend import config
-from backend.sources import calendar, company, edgar, flights, macro, market, news, options, ships, trains, treasury
+from backend.sources import (
+    calendar,
+    company,
+    edgar,
+    flights,
+    macro,
+    market,
+    news,
+    options,
+    ships,
+    trains,
+    treasury,
+)
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 
