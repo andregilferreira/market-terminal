@@ -34,3 +34,15 @@ def test_remember_calls_fetch_once():
     assert cache.remember("k", 60, fetch) == "value"
     assert cache.remember("k", 60, fetch) == "value"
     assert len(calls) == 1
+
+
+def test_expired_rows_are_purged(monkeypatch):
+    monkeypatch.setattr(cache, "_last_purge", 0.0)
+    cache.set("old", 1, 60)
+    cache.set("kept", 2, cache.TTL_FOREVER)
+    real_time = cache.time.time
+    monkeypatch.setattr(cache.time, "time", lambda: real_time() + cache.PURGE_INTERVAL + 61)
+    cache.set("new", 3, 60)
+    with cache._connect() as conn:
+        keys = {k for (k,) in conn.execute("SELECT key FROM cache")}
+    assert keys == {"kept", "new"}

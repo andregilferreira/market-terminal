@@ -78,3 +78,12 @@ def test_ticker_news(monkeypatch):
     body = client.get("/api/news/aapl").json()
     assert body == [{"title": "Apple earnings", "source": "Reuters", "url": "https://r.com/1",
                      "published": "2026-10-22T17:42:36+00:00", "summary": ""}]
+
+
+def test_ticker_news_cache_is_per_limit(monkeypatch):
+    class FakeSearch:
+        def __init__(self, query, news_count, **kwargs):
+            self.news = [{"title": f"Story {i}", "link": f"https://r.com/{i}"} for i in range(news_count)]
+    monkeypatch.setattr(news.yf, "Search", FakeSearch)
+    assert len(news.get_ticker_news("AAPL", 1)) == 1
+    assert len(news.get_ticker_news("AAPL", 20)) == 20  # a small request doesn't shrink the default list

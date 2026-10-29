@@ -138,3 +138,9 @@ def test_old_reports_are_dropped(aisstream):
     aisstream.handle(position(636019825, 51.9, 3.9))
     aisstream.ships[636019825]["time"] = time.time() - 2 * ships.MAX_AGE
     assert ships.get_ships(51, 3, 53, 5)["ships"] == [] and aisstream.ships == {}
+
+
+def test_aisstream_report_without_position_is_skipped(aisstream):
+    aisstream.handle(position(636019825, None, None))
+    aisstream.handle(position(244000001, 52.0, 4.1))
+    assert [s["mmsi"] for s in ships.get_ships(51, 3, 53, 5)["ships"]] == [244000001]

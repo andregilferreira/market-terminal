@@ -103,4 +103,4 @@ def get_ticker_news(symbol: str, limit: int = 20) -> list[dict]:
                           "summary": ""})
         return _merge(items, limit)
 
-    return cache.remember(f"news:{symbol}", cache.TTL_NEWS, fetch)
+    return cache.remember(f"news:{symbol}:{limit}", cache.TTL_NEWS, fetch)

@@ -953,7 +953,7 @@
 
   function link(href, cls, text) {
     const a = el("a", cls, text);
-    a.href = href;
+    if (/^https?:\/\//i.test(href || "")) a.href = href;  // a javascript: link from a feed would run in the app
     a.target = "_blank";
     a.rel = "noopener noreferrer";
     return a;

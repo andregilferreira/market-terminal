@@ -3,17 +3,32 @@
 Run from the project root:  python -m uvicorn backend.main:app --reload
 """
 
+import re
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from backend import config
 from backend.sources import calendar, company, edgar, flights, macro, market, news, options, ships, trains, treasury
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 
 app = FastAPI(title="Bloomberg Alike")
+Limit = lambda default: Query(default, ge=1)
+
+
+@app.middleware("http")
+async def local_only(request: Request, call_next):
+    # Other web pages open in the browser must not drive the API: an unknown Host means DNS rebinding, and
+    # Sec-Fetch-Site says when a request comes from another site (e.g. an <img> pointing at localhost).
+    host = re.sub(r":\d+$", "", request.headers.get("host", "").lower())
+    if host not in config.ALLOWED_HOSTS:
+        return JSONResponse(status_code=400, content={"detail": "Unknown host"})
+    if request.url.path.startswith("/api/") and request.headers.get("sec-fetch-site") in ("cross-site", "same-site"):
+        return JSONResponse(status_code=403, content={"detail": "Cross-site requests are not allowed"})
+    return await call_next(request)
 
 
 @app.middleware("http")
@@ -104,12 +119,12 @@ def snapshot() -> list[dict]:
 
 
 @app.get("/api/news")
-def market_news(limit: int = 50) -> list[dict]:
+def market_news(limit: int = Limit(50)) -> list[dict]:
     return news.get_market_news(min(limit, 100))
 
 
 @app.get("/api/news/{symbol}")
-def ticker_news(symbol: str, limit: int = 20) -> list[dict]:
+def ticker_news(symbol: str, limit: int = Limit(20)) -> list[dict]:
     return news.get_ticker_news(symbol, min(limit, 50))
 
 
@@ -143,12 +158,12 @@ def fundamentals(symbol: str) -> dict:
 
 
 @app.get("/api/filings/{symbol}")
-def filings(symbol: str, limit: int = 20) -> list[dict]:
+def filings(symbol: str, limit: int = Limit(20)) -> list[dict]:
     return edgar.get_filings(symbol, limit=min(limit, 100))
 
 
 @app.get("/api/insiders/{symbol}")
-def insiders(symbol: str, limit: int = 20) -> list[dict]:
+def insiders(symbol: str, limit: int = Limit(20)) -> list[dict]:
     return edgar.get_insider_trades(symbol, limit=min(limit, edgar.INSIDER_FILINGS))
 
 

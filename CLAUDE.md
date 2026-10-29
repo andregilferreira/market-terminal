@@ -40,6 +40,10 @@ and is offered once in a toast on the first visit (`bba.guideSeen`).
 - `backend/main.py`: routes under `/api/*`; the frontend is mounted last at `/`.
 - `backend/sources/*.py`: one module per data source; each external API is only called from its own module.
 - `backend/cache.py`: SQLite TTL cache; every source call goes through it.
+- Security: a middleware in `main.py` refuses Host names outside `config.ALLOWED_HOSTS` (DNS rebinding) and `/api/*`
+  requests with `Sec-Fetch-Site: cross-site/same-site` (other web pages). `limit` params must be ≥ 1, and a cache
+  key must include every parameter that changes the result. `cache.set` deletes expired rows at most hourly.
+  The frontend's `link()` only sets `http(s)` hrefs. Tests add `testserver` to the allowed hosts in `conftest.py`.
 - `frontend/js/api.js` (fetch wrappers), `chart.js` (Lightweight Charts), `app.js` (UI; localStorage `bba.*`).
 
 ## Data-source rules
@@ -100,4 +104,7 @@ numbers. No gradients, glow, purple, or decorative animation, and no dated 2000s
 - `git`/`gh` are not on the PowerShell PATH; use the Bash tool. `gh` is at `"/c/Program Files/GitHub CLI/gh.exe"`
   (authenticated as `and43g8l`).
 - The folder is OneDrive-synced, so lock/file-in-use errors are likely sync-related.
+- `--reload` may miss edits here, and killing the uvicorn processes can leave its `multiprocessing` worker alive,
+  still answering on port 8000 next to a new server. To restart, stop every `python.exe` running uvicorn or
+  `spawn_main` for this project.
 - Remote: private GitHub repo https://github.com/and43g8l/bloomberg-alike (`origin`), branch `main`. The user wants every change versioned: after completing a change, offer to commit and push.

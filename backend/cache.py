@@ -16,6 +16,9 @@ TTL_NEWS = 10 * 60
 TTL_CALENDAR = 60 * 60
 TTL_DAILY = 24 * 60 * 60
 TTL_FOREVER = None
+PURGE_INTERVAL = 60 * 60  # expired rows are deleted at most this often, so the file stops growing
+
+_last_purge = 0.0
 
 
 def _connect() -> sqlite3.Connection:
@@ -39,10 +42,15 @@ def get(key: str):
 
 def set(key: str, value, ttl: int | None) -> None:
     """Store a JSON-serialisable value; ttl=None means never expires."""
-    expires = None if ttl is None else time.time() + ttl
+    global _last_purge
+    now = time.time()
+    expires = None if ttl is None else now + ttl
     with _connect() as conn:
         conn.execute("INSERT OR REPLACE INTO cache (key, value, expires) VALUES (?, ?, ?)",
                      (key, json.dumps(value), expires))
+        if now - _last_purge >= PURGE_INTERVAL:
+            _last_purge = now
+            conn.execute("DELETE FROM cache WHERE expires < ?", (now,))
 
 
 def remember(key: str, ttl: int | None, fetch):

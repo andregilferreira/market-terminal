@@ -176,7 +176,8 @@ class Stream:
                                       "imo": body.get("ImoNumber") or None,
                                       "draught_m": body.get("MaximumStaticDraught") or None,
                                       "length_m": length or None}
-            elif kind in ("PositionReport", "StandardClassBPositionReport"):
+            elif kind in ("PositionReport", "StandardClassBPositionReport") and None not in (
+                    meta.get("latitude"), meta.get("longitude")):
                 self.ships[mmsi] = {"mmsi": mmsi, "lat": meta.get("latitude"), "lon": meta.get("longitude"),
                                     "speed_kn": body.get("Sog"), "course": body.get("Cog"),
                                     "heading": _heading(body.get("TrueHeading")),

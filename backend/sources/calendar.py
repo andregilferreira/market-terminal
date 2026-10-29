@@ -21,8 +21,8 @@ class CalendarError(Exception):
 def _fetch() -> list[dict]:
     response = httpx.get(FF_FEED_URL, headers=HEADERS, timeout=15)
     response.raise_for_status()
-    events = [{"title": e.get("title", ""), "country": e.get("country", ""), "date": e.get("date"),
-               "impact": e.get("impact", ""), "forecast": e.get("forecast") or None,
+    events = [{"title": e.get("title") or "", "country": e.get("country") or "", "date": e.get("date"),
+               "impact": e.get("impact") or "", "forecast": e.get("forecast") or None,
                "previous": e.get("previous") or None}
               for e in response.json() if e.get("date")]
     cache.set("calendar:last-good", events, cache.TTL_FOREVER)
