@@ -630,6 +630,22 @@ button, input, select { font: inherit; color: inherit; }
 .page-view { flex: 1; margin: 12px; min-height: 520px; padding: 14px 16px; overflow: auto; }
 .page-view h2 { margin: 0; font-size: 16px; font-weight: 600; }
 
+/* Market dashboard */
+.dash-group { margin-top: 14px; }
+.dash-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.dash-tile { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; background: var(--panel);
+             border: 1px solid var(--border); border-radius: var(--radius); text-align: left; cursor: pointer; }
+.dash-tile:hover { border-color: var(--muted); }
+.dash-tile-head { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; }
+.dash-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dash-sym { font-size: 11px; }
+.dash-line { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 13px; }
+.dash-price { font-size: 15px; font-weight: 500; }
+.dash-line .up { color: var(--up); }
+.dash-line .down { color: var(--down); }
+.dash-spark { height: 56px; margin-top: 2px; }
+.dash-foot { font-size: 11px; min-height: 14px; }
+
 /* Screener */
 .screen-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
 .screen-status { margin: 0; font-size: 12px; }

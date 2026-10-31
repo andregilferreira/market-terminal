@@ -137,6 +137,12 @@ def snapshot() -> list[dict]:
     return market.get_snapshot()
 
 
+@app.get("/api/dashboard")
+def dashboard() -> dict:
+    """World markets for the DASH page: indices, rates, sectors, currencies, commodities and crypto."""
+    return market.get_dashboard()
+
+
 @app.get("/api/news")
 def market_news(limit: int = Limit(50)) -> list[dict]:
     return news.get_market_news(min(limit, 100))

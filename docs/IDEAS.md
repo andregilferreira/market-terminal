@@ -67,7 +67,8 @@ Features that need no paid key. They're built one at a time in the suggested ord
 15. **(done)** **Multiple watchlists with columns** (Koyfin): named lists (`bba.watchlists`, the old `bba.watchlist`
     becomes "Default") and a Columns picker (`bba.watchlist.columns`) adding market cap, P/E, yield, 1Y, volume,
     rating and a 52-week range bar under each row, from `/api/metrics` (the screener snapshot, US stocks only).
-16. **Market dashboard** (`DASH`, Koyfin): indices, sectors, FX, commodities, crypto, yields and VIX on one screen.
+16. **(done)** **Market dashboard** (`DASH`, Koyfin): indices, rates and VIX, US sector funds, currencies,
+    commodities and crypto on one screen; one batched `yf.download` of a month of daily closes, cached 5 min.
 17. **Company snapshot** (Koyfin): upgraded Company tab header with ratios, analyst targets and a mini chart.
 18. **Portfolio analytics** (Fincept): Sharpe, volatility, drawdown, VaR, beta vs SPY, sector allocation.
 19. **Crypto, FX and portfolio base currency** (Fincept): `FX` / `CRYPTO` views and FX conversion in PORT.

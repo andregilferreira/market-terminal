@@ -110,6 +110,8 @@
     map: { view: "map-view", open: (arg) => LiveMap.open($("map"), $("map-layers"), $("map-status"), arg),
            close: () => LiveMap.close() },
     screener: { view: "screener-view", open: () => Screener.open($("screener-view"), (s, name) => selectSymbol(s, name)) },
+    dash: { view: "dash-view", open: () => Dashboard.open($("dash-view"), (s, name) => selectSymbol(s, name)),
+            close: () => Dashboard.close() },
   };
   let page = null;  // null = the markets layout
   function setPage(name, arg) {
@@ -249,6 +251,7 @@
     ECO: { label: "Macro", run: () => showTab("macro") },
     PORT: { label: "Portfolio", run: () => setLeftView("portfolio") },
     HEAT: { label: "Heatmap", run: () => setLeftView("heatmap") },
+    DASH: { label: "Market dashboard", page: true, run: () => setPage("dash") },
     SCRN: { label: "Stock screener", page: true, run: () => setPage("screener") },
     MAP: { label: "Live map", page: true, run: () => setMapOpen(true) },
     FLT: { label: "Live flights", page: true, run: () => setMapOpen(true, "flights") },

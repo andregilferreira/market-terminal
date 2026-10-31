@@ -76,6 +76,7 @@
   </section>
 
   <section class="panel page-view" id="screener-view" aria-label="Stock screener" hidden></section>
+  <section class="panel page-view" id="dash-view" aria-label="Market dashboard" hidden></section>
 
   <dialog id="guide" class="guide" aria-labelledby="guide-title">
     <header class="guide-head">
@@ -116,6 +117,7 @@
         <dt class="num">AAPL ALRT</dt><dd>Set a price alert</dd>
         <dt class="num">N · CAL · ECO</dt><dd>News, economic calendar, macro</dd>
         <dt class="num">PORT · HEAT</dt><dd>Portfolio, heatmap</dd>
+        <dt class="num">DASH</dt><dd>Market dashboard: world indices, rates, sectors, currencies, commodities, crypto</dd>
         <dt class="num">SCRN</dt><dd>Stock screener: filter US stocks by sector, valuation and momentum</dd>
         <dt class="num">MAP · FLT · SHIP · TRN</dt><dd>Live map, with flights, ships or trains turned on</dd>
         <dt class="num">?</dt><dd>The full list of commands (GUIDE opens this page)</dd>
@@ -155,6 +157,11 @@
           and ETFs).</li>
         <li><b>Research</b>: AI research notes, not available yet.</li>
       </ul>
+
+      <h3>The market dashboard</h3>
+      <p>Type DASH for one screen of world markets: stock indices, US yields and the VIX, the eleven US sector funds,
+        currencies, commodities and crypto. Each tile shows today's move and a one-month line; hover the line to read a
+        day's close and click the tile to open its chart.</p>
 
       <h3>The stock screener</h3>
       <p>Type SCRN to search about 2,000 US stocks worth over $2 billion. Pick a sector, add filters (for example P/E
@@ -211,6 +218,7 @@
   <script src="js/curve.js"></script>
   <script src="js/map.js"></script>
   <script src="js/screener.js"></script>
+  <script src="js/dashboard.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

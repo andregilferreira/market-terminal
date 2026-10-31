@@ -21,6 +21,7 @@ var Api = (function () {
     history: (symbol, range) => get("/api/history/" + enc(symbol) + "?range=" + enc(range)),
     search: (q) => get("/api/search?q=" + enc(q)),
     snapshot: () => get("/api/snapshot"),
+    dashboard: () => get("/api/dashboard"),
     news: (symbol) => get(symbol ? "/api/news/" + enc(symbol) : "/api/news"),
     calendar: () => get("/api/calendar"),
     macroList: () => get("/api/macro"),

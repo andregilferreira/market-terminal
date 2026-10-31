@@ -21,7 +21,7 @@ symbol's own currency (no FX conversion). Ownership loads holders and insider tr
 holders. `scrollToPending()` lets commands such as `DVD`, `ANR` and `HDS` jump to a section once it has rendered.
 Full-screen pages replace the markets layout while open: `PAGES` + `setPage(name)` in `app.js` (commands with
 `page: true` keep it; picking a ticker or another command goes back to markets). Pages: the live map (`map.js`,
-`LiveMap` global) and the screener (`screener.js`, `Screener` global). Each entry in its `LAYERS` table (flights, ships, trains) defines
+`LiveMap` global), the screener (`screener.js`, `Screener`) and the dashboard (`dashboard.js`, `Dashboard`). Each entry in its `LAYERS` table (flights, ships, trains) defines
 fetch, marker, popup, status and an optional note line, and polls only while the map is open and the tab visible. Leaflet is loaded with
 `L_DISABLE_3D` and tile `will-change` off, because per-tile GPU layers showed hairline seams at 135% display scaling.
 The beginner guide is a `<dialog id="guide">` written in `index.html`; update its text whenever a feature, command,

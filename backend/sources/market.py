@@ -5,6 +5,7 @@ inside this module and cache results.
 """
 
 import math
+import time
 
 import pandas as pd
 import yfinance as yf
@@ -175,3 +176,59 @@ def search(query: str) -> list[dict]:
 def get_snapshot() -> list[dict]:
     """Quotes for SNAPSHOT_SYMBOLS."""
     return [{**q, "name": SNAPSHOT_NAMES[q["symbol"]]} for q in get_quotes(SNAPSHOT_SYMBOLS)]
+
+
+# Market dashboard (DASH): one screen of world markets, each with a month of daily closes for a sparkline.
+DASHBOARD = [
+    ("Indices", [("^GSPC", "S&P 500"), ("^IXIC", "Nasdaq"), ("^DJI", "Dow"), ("^RUT", "Russell 2000"),
+                 ("^STOXX50E", "Euro Stoxx 50"), ("^FTSE", "FTSE 100"), ("^GDAXI", "DAX"), ("^N225", "Nikkei 225"),
+                 ("^HSI", "Hang Seng")]),
+    ("Rates & volatility", [("^IRX", "US 3M yield"), ("^FVX", "US 5Y yield"), ("^TNX", "US 10Y yield"),
+                            ("^TYX", "US 30Y yield"), ("^VIX", "VIX")]),
+    ("US sectors", [("XLK", "Technology"), ("XLF", "Financials"), ("XLV", "Health care"),
+                    ("XLY", "Consumer discretionary"), ("XLP", "Consumer staples"), ("XLE", "Energy"),
+                    ("XLI", "Industrials"), ("XLB", "Materials"), ("XLRE", "Real estate"), ("XLU", "Utilities"),
+                    ("XLC", "Communication")]),
+    ("Currencies", [("DX-Y.NYB", "Dollar index"), ("EURUSD=X", "EUR/USD"), ("GBPUSD=X", "GBP/USD"),
+                    ("USDJPY=X", "USD/JPY"), ("USDCHF=X", "USD/CHF"), ("AUDUSD=X", "AUD/USD"),
+                    ("USDCAD=X", "USD/CAD"), ("USDCNY=X", "USD/CNY")]),
+    ("Commodities", [("GC=F", "Gold"), ("SI=F", "Silver"), ("CL=F", "WTI oil"), ("BZ=F", "Brent oil"),
+                     ("NG=F", "Natural gas"), ("HG=F", "Copper"), ("ZW=F", "Wheat"), ("ZC=F", "Corn")]),
+    ("Crypto", [("BTC-USD", "Bitcoin"), ("ETH-USD", "Ether"), ("SOL-USD", "Solana"), ("XRP-USD", "XRP")]),
+]
+
+
+def _tile(frame: pd.DataFrame | None, symbol: str, name: str) -> dict:
+    tile = {"symbol": symbol, "name": name, "price": None, "change": None, "change_pct": None,
+            "month_pct": None, "closes": []}
+    if frame is None:
+        return tile
+    closes = [(d.strftime("%Y-%m-%d"), v) for d, c in frame["Close"].items() if (v := _num(c)) is not None]
+    if not closes:
+        return tile
+    price = closes[-1][1]
+    prev = closes[-2][1] if len(closes) > 1 else None
+    first = closes[0][1]
+    tile.update(price=price, change=price - prev if prev is not None else None,
+                change_pct=(price - prev) / prev * 100 if prev else None,
+                month_pct=(price - first) / first * 100 if first else None,
+                closes=[{"date": d, "value": v} for d, v in closes])
+    return tile
+
+
+def get_dashboard() -> dict:
+    """{time, groups: [{title, tiles: [{symbol, name, price, change, change_pct, month_pct, closes}]}]}."""
+    def fetch():
+        symbols = [s for _, items in DASHBOARD for s, _ in items]
+        try:
+            data = yf.download(symbols, period="1mo", interval="1d", group_by="ticker",
+                               auto_adjust=False, progress=False, threads=True)
+        except Exception as exc:
+            raise MarketDataError(f"Yahoo request failed: {exc}") from exc
+        groups = [{"title": title, "tiles": [_tile(_frame_for(data, s), s, n) for s, n in items]}
+                  for title, items in DASHBOARD]
+        if not any(t["price"] is not None for g in groups for t in g["tiles"]):
+            raise MarketDataError("Yahoo returned no prices for the dashboard")
+        return {"time": time.time(), "groups": groups}
+
+    return cache.remember("dashboard", cache.TTL_HISTORY, fetch)
