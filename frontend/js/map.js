@@ -248,6 +248,49 @@ var LiveMap = (function () {
       .map((v) => v.toFixed(2)).join(",");
   }
 
+  // Map types (one at a time) and overlays (any number), picked from Leaflet's layers control and remembered.
+  // All free tile services; each asks for visible attribution and no bulk downloading.
+  const OSM_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+  const BASEMAPS = {
+    // "invert" tiles are light-only, so the dark theme inverts them (see .tiles-invert in style.css).
+    Standard: () => L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      { maxZoom: 19, className: "tiles-invert", attribution: OSM_ATTR }),
+    Satellite: () => L.layerGroup([
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        { maxZoom: 19, attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics" }),
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+        { maxZoom: 19, attribution: "Labels &copy; Esri" }),
+    ]),
+    Dark: () => L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+      { maxZoom: 19, subdomains: "abcd", attribution: OSM_ATTR + ' &copy; <a href="https://carto.com/attributions">CARTO</a>' }),
+    Terrain: () => L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",
+      { maxZoom: 17, subdomains: "abc", className: "tiles-invert",
+        attribution: OSM_ATTR + ', SRTM | <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)' }),
+  };
+  const OVERLAYS = {
+    "Railway tracks": () => L.tileLayer("https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png",
+      { maxZoom: 19, subdomains: "abc",
+        attribution: '<a href="https://www.openrailwaymap.org/">OpenRailwayMap</a> (CC-BY-SA)' }),
+    "Sea marks": () => L.tileLayer("https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png",
+      { maxZoom: 18, attribution: '<a href="https://www.openseamap.org/">OpenSeaMap</a>' }),
+  };
+
+  function addMapTypes() {
+    const bases = {};
+    Object.entries(BASEMAPS).forEach(([name, make]) => { bases[name] = make(); });
+    const overlays = {};
+    Object.entries(OVERLAYS).forEach(([name, make]) => { overlays[name] = make(); });
+    const base = bases[load("map.base", "Standard")] ? load("map.base", "Standard") : "Standard";
+    bases[base].addTo(map);
+    const on = load("map.overlays", []);
+    Object.entries(overlays).forEach(([name, layer]) => { if (Array.isArray(on) && on.includes(name)) layer.addTo(map); });
+    L.control.layers(bases, overlays, { position: "topright" }).addTo(map);
+    map.on("baselayerchange", (e) => save("map.base", e.name));
+    const saveOverlays = () => save("map.overlays",
+      Object.entries(overlays).filter(([, layer]) => map.hasLayer(layer)).map(([name]) => name));
+    map.on("overlayadd overlayremove", saveOverlays);
+  }
+
   function init(container) {
     const view = load("map.view", { lat: 48, lng: 8, zoom: 5 });
     renderer = L.canvas({ padding: 0.2 });
@@ -255,11 +298,7 @@ var LiveMap = (function () {
       center: [view.lat, view.lng], zoom: view.zoom, minZoom: 2, maxZoom: 12, worldCopyJump: false,
       maxBounds: [[-90, -180], [90, 180]], maxBoundsViscosity: 1, preferCanvas: true,
     });
-    // OSM tile usage policy: visible attribution, no bulk downloading, modest zoom range.
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19, noWrap: true,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    }).addTo(map);
+    addMapTypes();
     Object.keys(LAYERS).forEach((name) => {
       live[name] = { group: L.layerGroup().addTo(map), seq: 0, data: null, fetchedAt: 0, items: new Map(), pausedUntil: 0,
                      message: "" };

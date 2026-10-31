@@ -51,6 +51,24 @@ Features that need no paid key. They're built one at a time in the suggested ord
     need a key (FRED, aisstream). It should also be reachable from the command bar (`GUIDE`) and offered once on first
     visit (`bba.guideSeen`).
 
+### Round 2 (added 2026-10-31, after comparing with Koyfin and Fincept; ideas only, no code: Fincept is AGPL)
+
+12. **(done)** **Map types and overlays**: Standard (OSM), Satellite (Esri World Imagery + labels), Dark (CARTO),
+    Terrain (OpenTopoMap) from Leaflet's layers control; overlays Railway tracks (OpenRailwayMap) and Sea marks
+    (OpenSeaMap). Remembered in `bba.map.base` / `bba.map.overlays`. Only the light-only maps are inverted in dark mode.
+13. **Trajectories**: click a plane, ship or train to draw its path. Positions we see are recorded in memory
+    (`sources/trails.py`, 6 h, 500 points); planes first try OpenSky `/tracks` (full flight, experimental), falling
+    back to the recorded trail. Ship trails only start when we first see the ship (no free AIS history).
+14. **Stock screener** (`SCRN`, Koyfin): daily S&P 500 snapshot built in the background from yfinance, filtered
+    server-side; saved screens.
+15. **Multiple watchlists with columns** (Koyfin): named lists and a column picker.
+16. **Market dashboard** (`DASH`, Koyfin): indices, sectors, FX, commodities, crypto, yields and VIX on one screen.
+17. **Company snapshot** (Koyfin): upgraded Company tab header with ratios, analyst targets and a mini chart.
+18. **Portfolio analytics** (Fincept): Sharpe, volatility, drawdown, VaR, beta vs SPY, sector allocation.
+19. **Crypto, FX and portfolio base currency** (Fincept): `FX` / `CRYPTO` views and FX conversion in PORT.
+20. **DCF valuation** (Fincept): editable DCF from EDGAR free cash flow, with a sensitivity table.
+21. **World Bank macro** (Fincept, no key): GDP, inflation, unemployment, debt per country in the Macro tab.
+
 ## Free data sources not used yet
 
 - **Insider trading (done)** (SEC EDGAR, Form 4): recent purchases and sales by executives and directors, with share counts and prices. Reuses the Phase 3 EDGAR client.

@@ -599,11 +599,17 @@ button, input, select { font: inherit; color: inherit; }
 .map-popup dl { display: grid; grid-template-columns: auto auto; gap: 2px 14px; margin: 8px 0 0; }
 .map-popup dt { color: var(--muted); }
 .map-popup dd { margin: 0; text-align: right; }
-/* OSM only serves light tiles: invert them in dark mode (labels stay readable, water turns dark). */
+/* OSM and OpenTopoMap only serve light tiles: invert them in dark mode (labels stay readable, water turns dark).
+   Satellite, the dark map and the overlays keep their own colors. */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9); }
+  :root:not([data-theme="light"]) .map .tiles-invert { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9); }
 }
-:root[data-theme="dark"] .map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9); }
+:root[data-theme="dark"] .map .tiles-invert { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9); }
+.map .leaflet-control-layers { background: var(--panel); color: var(--text); border: 1px solid var(--border);
+                               border-radius: 6px; box-shadow: none; font-size: 13px; }
+.map .leaflet-control-layers-separator { border-top-color: var(--border); }
+.map .leaflet-control-layers label { margin: 2px 0; }
+.map .leaflet-control-layers input { accent-color: var(--accent); }
 
 /* Guide dialog */
 .guide { width: min(680px, calc(100vw - 32px)); max-height: min(80vh, 760px); padding: 0; display: none;
