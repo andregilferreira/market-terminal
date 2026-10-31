@@ -36,6 +36,8 @@ var Api = (function () {
     flights: (bbox) => get("/api/flights?bbox=" + enc(bbox)),
     ships: (bbox) => get("/api/ships?bbox=" + enc(bbox)),
     trains: (bbox) => get("/api/trains?bbox=" + enc(bbox)),
+    trail: (kind, id) => get("/api/trail?kind=" + enc(kind) + "&id=" + enc(id)),
+    trails: (kind, bbox, minutes) => get("/api/trails?kind=" + enc(kind) + "&bbox=" + enc(bbox) + "&minutes=" + enc(minutes)),
     // TODO Phase 4: researchNews(articles), researchFiling(symbol, url)
   };
 })();

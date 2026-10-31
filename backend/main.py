@@ -21,6 +21,7 @@ from backend.sources import (
     news,
     options,
     ships,
+    trails,
     trains,
     treasury,
 )
@@ -225,6 +226,42 @@ def live_ships(bbox: str) -> dict:
 def live_trains(bbox: str) -> dict:
     """Trains in a box (south,west,north,east): US/Canada from Amtraker and Finland from Digitraffic."""
     return trains.get_trains(*_parse_bbox(bbox))
+
+
+TRAIL_ID = re.compile(r"^[A-Za-z0-9:/._-]{1,64}$")
+
+
+@app.get("/api/trail")
+def trail(kind: str, id: str) -> dict:
+    """One object's path: {kind, id, source, points: [[time, lat, lon, altitude], ...]}.
+
+    Planes first try OpenSky's track of the current flight ("opensky"), adding positions recorded since its last
+    waypoint; otherwise, and for ships and trains, the path is what this server has recorded ("recorded").
+    """
+    if kind not in trails.KINDS:
+        raise HTTPException(400, "kind must be flights, ships or trains")
+    if not TRAIL_ID.match(id):
+        raise HTTPException(400, "invalid id")
+    recorded = trails.get(kind, id)
+    if kind == "flights" and re.fullmatch(r"[0-9a-f]{6}", id):
+        try:
+            track = flights.get_track(id)
+        except (flights.FlightsError, flights.FlightsRateLimited):
+            track = None
+        if track:
+            last = track["path"][-1][0]
+            return {"kind": kind, "id": id, "source": "opensky", "start": track["start"],
+                    "points": track["path"] + [p for p in recorded if p[0] > last]}
+    return {"kind": kind, "id": id, "source": "recorded", "points": recorded}
+
+
+@app.get("/api/trails")
+def recent_trails(kind: str, bbox: str, minutes: int = Query(30, ge=1, le=360),
+                  limit: int = Query(2000, ge=1, le=5000)) -> dict:
+    """Recent recorded paths of objects last seen in the box: {kind, minutes, trails: {id: points}}."""
+    if kind not in trails.KINDS:
+        raise HTTPException(400, "kind must be flights, ships or trains")
+    return {"kind": kind, "minutes": minutes, "trails": trails.tails(kind, _parse_bbox(bbox), minutes, limit)}
 
 
 # TODO Phase 4: POST /api/research/news, POST /api/research/filing

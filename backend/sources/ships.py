@@ -20,6 +20,7 @@ from datetime import datetime
 import httpx
 
 from backend import cache, config
+from backend.sources import trails
 
 AISSTREAM_URL = "wss://stream.aisstream.io/v0/stream"
 AISSTREAM_SITE = "https://aisstream.io"
@@ -122,6 +123,7 @@ def _digitraffic_ships() -> dict:
             ships.append({"mmsi": p["mmsi"], "lat": lat, "lon": lon, "speed_kn": p.get("sog"), "course": p.get("cog"),
                           "heading": _heading(p.get("heading")), "status": NAV_STATUS.get(p.get("navStat"), ""),
                           "time": p["timestampExternal"] / 1000})
+        trails.record("ships", ships, "mmsi")
         updated = data.get("dataUpdatedTime")
         return {"time": datetime.fromisoformat(updated).timestamp() if updated else None,
                 "ships": ships}
@@ -183,6 +185,7 @@ class Stream:
                                     "heading": _heading(body.get("TrueHeading")),
                                     "status": NAV_STATUS.get(body.get("NavigationalStatus"), ""),
                                     "name": (meta.get("ShipName") or "").strip(), "time": _stream_time(meta.get("time_utc"))}
+                trails.record("ships", [self.ships[mmsi]], "mmsi")
 
     def snapshot(self) -> list[dict]:
         cutoff = time.time() - MAX_AGE

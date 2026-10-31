@@ -10,8 +10,11 @@ import math
 import httpx
 
 from backend import cache
+from backend.sources import trails
 
 URL = "https://opensky-network.org/api/states/all"
+TRACKS_URL = "https://opensky-network.org/api/tracks/all"
+TTL_TRACK = 300
 SITE = "https://opensky-network.org"
 TTL_FLIGHTS = 60
 
@@ -70,8 +73,39 @@ def get_flights(lamin: float, lomin: float, lamax: float, lomax: float) -> dict:
             raise FlightsError("OpenSky returned invalid JSON") from exc
         remaining = response.headers.get("X-Rate-Limit-Remaining")
         flights = [f for f in map(_parse, data.get("states") or []) if f]
+        trails.record("flights", [{**f, "time": data.get("time")} for f in flights], "icao24", "altitude_m")
         return {"time": data.get("time"), "bbox": list(bbox), "credits": credits(bbox),
                 "remaining": int(remaining) if remaining and remaining.isdigit() else None,
                 "flights": flights, "url": SITE}
 
     return cache.remember("flights:" + ",".join(map(str, bbox)), TTL_FLIGHTS, fetch)
+
+
+def get_track(icao24: str) -> dict:
+    """The aircraft's current flight from OpenSky's experimental /tracks endpoint: {start, end, callsign, path}.
+
+    Path points are [time, lat, lon, barometric altitude or None]. OpenSky keeps waypoints sparse (turns, climbs, at
+    least every 15 minutes). Raises FlightsError when there's no track or the endpoint refuses anonymous use.
+    """
+    def fetch():
+        try:
+            response = httpx.get(TRACKS_URL, params={"icao24": icao24, "time": 0}, timeout=20)
+        except httpx.HTTPError as exc:
+            raise FlightsError(f"OpenSky track request failed: {exc}") from exc
+        if response.status_code == 429:
+            retry = response.headers.get("X-Rate-Limit-Retry-After-Seconds")
+            raise FlightsRateLimited(int(retry) if retry and retry.isdigit() else None)
+        if response.status_code != 200:
+            raise FlightsError(f"OpenSky track returned HTTP {response.status_code}")
+        try:
+            data = response.json()
+        except ValueError as exc:
+            raise FlightsError("OpenSky track returned invalid JSON") from exc
+        path = [[p[0], p[1], p[2], p[3]] for p in (data or {}).get("path") or []
+                if len(p) >= 4 and p[1] is not None and p[2] is not None]
+        if not path:
+            raise FlightsError("OpenSky has no track for this aircraft")
+        return {"start": data.get("startTime"), "end": data.get("endTime"),
+                "callsign": (data.get("calllsign") or data.get("callsign") or "").strip(), "path": path}
+
+    return cache.remember("track:" + icao24, TTL_TRACK, fetch)

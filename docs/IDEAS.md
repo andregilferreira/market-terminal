@@ -56,9 +56,10 @@ Features that need no paid key. They're built one at a time in the suggested ord
 12. **(done)** **Map types and overlays**: Standard (OSM), Satellite (Esri World Imagery + labels), Dark (CARTO),
     Terrain (OpenTopoMap) from Leaflet's layers control; overlays Railway tracks (OpenRailwayMap) and Sea marks
     (OpenSeaMap). Remembered in `bba.map.base` / `bba.map.overlays`. Only the light-only maps are inverted in dark mode.
-13. **Trajectories**: click a plane, ship or train to draw its path. Positions we see are recorded in memory
+13. **(done)** **Trajectories**: click a plane, ship or train to draw its path; a Trails toggle shows the last 30 min for
+    everything in view. Positions we see are recorded in memory
     (`sources/trails.py`, 6 h, 500 points); planes first try OpenSky `/tracks` (full flight, experimental), falling
-    back to the recorded trail. Ship trails only start when we first see the ship (no free AIS history).
+    back to the recorded trail (checked live 2026-10-31: anonymous `/tracks` works). Ship trails only start when we first see the ship (no free AIS history).
 14. **Stock screener** (`SCRN`, Koyfin): daily S&P 500 snapshot built in the background from yfinance, filtered
     server-side; saved screens.
 15. **Multiple watchlists with columns** (Koyfin): named lists and a column picker.

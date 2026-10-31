@@ -599,6 +599,7 @@ button, input, select { font: inherit; color: inherit; }
 .map-popup dl { display: grid; grid-template-columns: auto auto; gap: 2px 14px; margin: 8px 0 0; }
 .map-popup dt { color: var(--muted); }
 .map-popup dd { margin: 0; text-align: right; }
+.map-popup-note { margin: 8px 0 0; max-width: 220px; font-size: 12px; }
 /* OSM and OpenTopoMap only serve light tiles: invert them in dark mode (labels stay readable, water turns dark).
    Satellite, the dark map and the overlays keep their own colors. */
 @media (prefers-color-scheme: dark) {

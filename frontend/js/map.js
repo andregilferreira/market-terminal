@@ -1,6 +1,8 @@
 // Live map (Leaflet + OpenStreetMap tiles) with toggleable layers. Exposed as the `LiveMap` global.
 // Layers poll only while the map is open and the browser tab is visible, and ask only for the visible area.
-// Persisted in localStorage: bba.map.view ({lat, lng, zoom}) and bba.map.layers ({flights: true, ships: true, trains: true}).
+// Persisted in localStorage: bba.map.view ({lat, lng, zoom}), bba.map.layers ({flights: true, ships: true, trains: true}),
+// bba.map.base / bba.map.overlays (map type and overlays) and bba.map.tails (the Trails toggle).
+// Clicking a marker draws its path from /api/trail; the Trails toggle draws recent tails from /api/trails.
 var LiveMap = (function () {
   const POLL_MS = 60 * 1000;  // timer tick, and the backend cache's lifetime
   const MOVE_DEBOUNCE_MS = 600;
@@ -234,7 +236,12 @@ var LiveMap = (function () {
   const enabled = { flights: true, ships: true, trains: true, ...load("map.layers", {}) };
   // name -> {group, seq, data, fetchedAt, items: Map(key -> item), pausedUntil, message}
   const live = {};
-  let selected = null;  // {layer, key, popup}
+  let selected = null;  // {layer, key, popup, trail: {source, points} | null}
+  // Paths: the clicked object's full trail, and (when "Trails" is on) short recent tails for everything in view.
+  const TAIL_MINUTES = 30;
+  let showTails = load("map.tails", false) === true;
+  let pathGroup = null;
+  const tailGroups = {};
 
   function styleFor(name) {
     const color = cssVar(LAYERS[name].color);
@@ -299,7 +306,9 @@ var LiveMap = (function () {
       maxBounds: [[-90, -180], [90, 180]], maxBoundsViscosity: 1, preferCanvas: true,
     });
     addMapTypes();
+    pathGroup = L.layerGroup().addTo(map);
     Object.keys(LAYERS).forEach((name) => {
+      tailGroups[name] = L.layerGroup().addTo(map);
       live[name] = { group: L.layerGroup().addTo(map), seq: 0, data: null, fetchedAt: 0, items: new Map(), pausedUntil: 0,
                      message: "" };
     });
@@ -309,7 +318,9 @@ var LiveMap = (function () {
       clearTimeout(moveTimer);
       moveTimer = setTimeout(() => refreshAll(true), MOVE_DEBOUNCE_MS);
     });
-    map.on("popupclose", (e) => { if (selected && e.popup === selected.popup) selected = null; });
+    map.on("popupclose", (e) => {
+      if (selected && e.popup === selected.popup) { selected = null; pathGroup.clearLayers(); }
+    });
     // Marker colors come from CSS tokens, so redraw when the theme changes.
     new MutationObserver(restyle).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", restyle);
@@ -328,6 +339,16 @@ var LiveMap = (function () {
       btn.addEventListener("click", () => setLayer(name, !enabled[name]));
       toolbar.append(btn);
     });
+    const tails = el("button", showTails ? "active" : "", "Trails");
+    tails.title = "Show where each plane, ship and train went in the last " + TAIL_MINUTES + " minutes";
+    tails.setAttribute("aria-pressed", String(showTails));
+    tails.addEventListener("click", () => {
+      showTails = !showTails;
+      save("map.tails", showTails);
+      renderToolbar();
+      Object.keys(LAYERS).forEach((name) => (showTails ? loadTails(name) : tailGroups[name].clearLayers()));
+    });
+    toolbar.append(tails);
   }
 
   function renderStatus() {
@@ -372,16 +393,76 @@ var LiveMap = (function () {
     // Keep a clicked item's details open across refreshes, following it as it moves.
     if (selected && selected.layer === name) {
       const item = s.items.get(selected.key);
-      if (item) selected.popup.setLatLng([item.lat, item.lon]).setContent(layer.popup(item));
-      else map.closePopup(selected.popup);
+      if (item) {
+        selected.popup.setLatLng([item.lat, item.lon]).setContent(popupContent(name, item));
+        loadTrail(name, selected.key);
+      } else map.closePopup(selected.popup);
     }
   }
 
   function openPopup(name, key) {
     const item = live[name].items.get(key);
-    const popup = L.popup({ autoPan: false }).setLatLng([item.lat, item.lon]).setContent(LAYERS[name].popup(item));
-    selected = { layer: name, key, popup };
-    popup.openOn(map);
+    const popup = L.popup({ autoPan: false });
+    selected = { layer: name, key, popup, trail: null };
+    popup.setLatLng([item.lat, item.lon]).setContent(popupContent(name, item)).openOn(map);
+    pathGroup.clearLayers();
+    loadTrail(name, key);
+  }
+
+  // The layer's details plus one line saying what the drawn path covers.
+  function popupContent(name, item) {
+    const box = LAYERS[name].popup(item);
+    const t = selected && selected.layer === name ? selected.trail : null;
+    let text = "Loading path…";
+    if (t) {
+      const first = t.points.length ? new Date(t.points[0][0] * 1000)
+        .toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+      if (t.points.length < 2) text = "No path yet: it starts when the map first sees it.";
+      else if (t.source === "opensky") text = "Path: this flight since take-off (" + first + "), from OpenSky.";
+      else text = "Path: since this map first saw it at " + first + ".";
+    }
+    box.append(el("p", "map-popup-note muted", text));
+    return box;
+  }
+
+  async function loadTrail(name, key) {
+    let data;
+    try {
+      data = await Api.trail(name, String(key));
+    } catch (e) {
+      data = { source: "recorded", points: [] };
+    }
+    if (!selected || selected.layer !== name || selected.key !== key) return;
+    selected.trail = data;
+    const item = live[name].items.get(key);
+    const latlngs = data.points.map((p) => [p[1], p[2]]);
+    if (item) latlngs.push([item.lat, item.lon]);  // join the path to the marker
+    pathGroup.clearLayers();
+    if (latlngs.length > 1) {
+      L.polyline(latlngs, { renderer, color: cssVar(LAYERS[name].color), weight: 3, opacity: 0.9,
+                            interactive: false }).addTo(pathGroup);
+    }
+    if (item) selected.popup.setContent(popupContent(name, item));
+  }
+
+  async function loadTails(name) {
+    const group = tailGroups[name];
+    if (!showTails || !enabled[name]) { group.clearLayers(); return; }
+    let data;
+    try {
+      data = await Api.trails(name, bbox(), TAIL_MINUTES);
+    } catch (e) {
+      return;  // tails are a nice-to-have; the layer's own status line reports real failures
+    }
+    group.clearLayers();
+    if (!showTails || !enabled[name]) return;
+    const color = cssVar(LAYERS[name].color);
+    Object.entries(data.trails).forEach(([key, points]) => {
+      const item = live[name].items.get(name === "ships" ? Number(key) : key);
+      const latlngs = points.map((p) => [p[1], p[2]]);
+      if (item) latlngs.push([item.lat, item.lon]);
+      L.polyline(latlngs, { renderer, color, weight: 2, opacity: 0.6, interactive: false }).addTo(group);
+    });
   }
 
   function restyle() {
@@ -402,6 +483,7 @@ var LiveMap = (function () {
       s.fetchedAt = Date.now();
       s.message = "";
       draw(name);
+      loadTails(name);
     } catch (err) {
       if (seq !== s.seq) return;
       if (err.status === 429) {
@@ -436,6 +518,7 @@ var LiveMap = (function () {
     save("map.layers", enabled);
     renderToolbar();
     draw(name);
+    if (!on) tailGroups[name].clearLayers();
     if (on) refresh(name, true);
     renderStatus();
   }

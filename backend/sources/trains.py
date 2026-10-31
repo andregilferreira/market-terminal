@@ -15,6 +15,7 @@ from datetime import datetime
 import httpx
 
 from backend import cache
+from backend.sources import trails
 
 AMTRAKER_URL = "https://api-v3.amtraker.com/v3/trains"
 AMTRAKER_SITE = "https://amtraker.com"
@@ -164,6 +165,7 @@ def get_trains(lamin: float, lomin: float, lamax: float, lomax: float) -> dict:
             failed.append(name)
             continue
         sources.append({"name": name, "url": url})
+        trails.record("trains", found, "id")
         trains += [t for t in found if (t["time"] or 0) >= cutoff
                    and lamin <= t["lat"] <= lamax and lomin <= t["lon"] <= lomax]
     if not sources:

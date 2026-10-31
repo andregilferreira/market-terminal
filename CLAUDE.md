@@ -89,6 +89,10 @@ and is offered once in a toast on the first visit (`bba.guideSeen`).
   `Enroute` stop's estimated minus scheduled arrival) and Digitraffic Finland (REST positions + one GraphQL query for
   type, route and delay, matched on number/departure date; details optional). Each feed is fetched whole, cached
   60 s (details 5 min) and filtered by box; one failing source is skipped and listed in `failed`. GB needs Network Rail.
+- Trails (`trails.py`): flights, ships and trains record every fetched position in memory (6 h, 500 points, 200 m
+  minimum step; cleared on restart), so a path starts when the server first sees an object. `/api/trail` for a plane
+  first tries OpenSky's experimental `/tracks/all?time=0` (cached 5 min; any failure falls back to the recording).
+  Map types/overlays are Leaflet's layers control; only `.tiles-invert` base maps are inverted in dark mode.
 - Claude API (paid): run AI only on an explicit user click, cache results forever, and label them
   "AI-generated, check sources". Check the `claude-api` skill for the current model id and SDK usage.
 
