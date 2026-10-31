@@ -178,7 +178,7 @@ def get_snapshot() -> list[dict]:
     return [{**q, "name": SNAPSHOT_NAMES[q["symbol"]]} for q in get_quotes(SNAPSHOT_SYMBOLS)]
 
 
-# Market dashboard (DASH): one screen of world markets, each with a month of daily closes for a sparkline.
+# Boards: pages of tiles, each with a month of daily closes for a sparkline. DASH, FX and CRYPTO.
 DASHBOARD = [
     ("Indices", [("^GSPC", "S&P 500"), ("^IXIC", "Nasdaq"), ("^DJI", "Dow"), ("^RUT", "Russell 2000"),
                  ("^STOXX50E", "Euro Stoxx 50"), ("^FTSE", "FTSE 100"), ("^GDAXI", "DAX"), ("^N225", "Nikkei 225"),
@@ -216,22 +216,63 @@ def _tile(frame: pd.DataFrame | None, symbol: str, name: str) -> dict:
     return tile
 
 
-def get_dashboard() -> dict:
-    """{time, groups: [{title, tiles: [{symbol, name, price, change, change_pct, month_pct, closes}]}]}."""
+FX_BOARD = [
+    ("Majors", [("EURUSD=X", "EUR/USD"), ("USDJPY=X", "USD/JPY"), ("GBPUSD=X", "GBP/USD"), ("USDCHF=X", "USD/CHF"),
+                ("AUDUSD=X", "AUD/USD"), ("USDCAD=X", "USD/CAD"), ("NZDUSD=X", "NZD/USD"), ("DX-Y.NYB", "Dollar index")]),
+    ("Crosses", [("EURGBP=X", "EUR/GBP"), ("EURJPY=X", "EUR/JPY"), ("EURCHF=X", "EUR/CHF"), ("GBPJPY=X", "GBP/JPY"),
+                 ("EURAUD=X", "EUR/AUD"), ("AUDJPY=X", "AUD/JPY")]),
+    ("Emerging markets", [("USDCNY=X", "USD/CNY"), ("USDINR=X", "USD/INR"), ("USDBRL=X", "USD/BRL"),
+                          ("USDMXN=X", "USD/MXN"), ("USDZAR=X", "USD/ZAR"), ("USDTRY=X", "USD/TRY"),
+                          ("USDKRW=X", "USD/KRW"), ("USDSGD=X", "USD/SGD")]),
+]
+CRYPTO_BOARD = [
+    ("Largest", [("BTC-USD", "Bitcoin"), ("ETH-USD", "Ether"), ("XRP-USD", "XRP"), ("BNB-USD", "BNB"),
+                 ("SOL-USD", "Solana"), ("DOGE-USD", "Dogecoin")]),
+    ("Others", [("ADA-USD", "Cardano"), ("TRX-USD", "TRON"), ("AVAX-USD", "Avalanche"), ("LINK-USD", "Chainlink"),
+                ("XLM-USD", "Stellar"), ("DOT-USD", "Polkadot"), ("LTC-USD", "Litecoin"), ("BCH-USD", "Bitcoin Cash")]),
+    ("Stablecoins & related", [("USDT-USD", "Tether"), ("USDC-USD", "USD Coin"), ("IBIT", "iShares Bitcoin ETF"),
+                               ("COIN", "Coinbase"), ("MSTR", "Strategy")]),
+]
+BOARDS = {"dash": DASHBOARD, "fx": FX_BOARD, "crypto": CRYPTO_BOARD}
+# Cross-rate table on the FX board: US dollars per unit, from pairs quoted either way round.
+MATRIX = {"USD": None, "EUR": ("EURUSD=X", False), "GBP": ("GBPUSD=X", False), "JPY": ("USDJPY=X", True),
+          "CHF": ("USDCHF=X", True), "CAD": ("USDCAD=X", True), "AUD": ("AUDUSD=X", False), "CNY": ("USDCNY=X", True)}
+
+
+def _matrix(tiles: dict[str, dict]) -> dict | None:
+    usd_per = {}
+    for cur, pair in MATRIX.items():
+        if pair is None:
+            usd_per[cur] = 1.0
+            continue
+        price = tiles.get(pair[0], {}).get("price")
+        if price:
+            usd_per[cur] = 1 / price if pair[1] else price
+    currencies = [c for c in MATRIX if c in usd_per]
+    if len(currencies) < 2:
+        return None
+    return {"currencies": currencies, "rows": [[usd_per[a] / usd_per[b] for b in currencies] for a in currencies]}
+
+
+def get_dashboard(board: str = "dash") -> dict:
+    """{time, groups: [{title, tiles: [{symbol, name, price, change, change_pct, month_pct, closes}]}], matrix?}."""
     def fetch():
-        symbols = [s for _, items in DASHBOARD for s, _ in items]
+        symbols = [s for _, items in BOARDS[board] for s, _ in items]
         try:
             data = yf.download(symbols, period="1mo", interval="1d", group_by="ticker",
                                auto_adjust=False, progress=False, threads=True)
         except Exception as exc:
             raise MarketDataError(f"Yahoo request failed: {exc}") from exc
         groups = [{"title": title, "tiles": [_tile(_frame_for(data, s), s, n) for s, n in items]}
-                  for title, items in DASHBOARD]
+                  for title, items in BOARDS[board]]
         if not any(t["price"] is not None for g in groups for t in g["tiles"]):
             raise MarketDataError("Yahoo returned no prices for the dashboard")
-        return {"time": time.time(), "groups": groups}
+        result = {"time": time.time(), "board": board, "groups": groups}
+        if board == "fx":
+            result["matrix"] = _matrix({t["symbol"]: t for g in groups for t in g["tiles"]})
+        return result
 
-    return cache.remember("dashboard", cache.TTL_HISTORY, fetch)
+    return cache.remember(f"dashboard:{board}", cache.TTL_HISTORY, fetch)
 
 
 def currency_of(symbol: str) -> str | None:

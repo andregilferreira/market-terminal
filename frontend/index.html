@@ -78,6 +78,8 @@
   <section class="panel page-view" id="screener-view" aria-label="Stock screener" hidden></section>
   <section class="panel page-view" id="dash-view" aria-label="Market dashboard" hidden></section>
   <section class="panel page-view" id="analytics-view" aria-label="Portfolio analytics" hidden></section>
+  <section class="panel page-view" id="fx-view" aria-label="Currencies" hidden></section>
+  <section class="panel page-view" id="crypto-view" aria-label="Crypto" hidden></section>
 
   <dialog id="guide" class="guide" aria-labelledby="guide-title">
     <header class="guide-head">
@@ -120,6 +122,7 @@
         <dt class="num">PORT · HEAT</dt><dd>Portfolio, heatmap</dd>
         <dt class="num">RISK</dt><dd>Portfolio analytics: return, swings, worst fall and risk over the last year</dd>
         <dt class="num">AAPL DES</dt><dd>Company overview: what it does, key figures, a year of price and analysts</dd>
+        <dt class="num">FX · CRYPTO</dt><dd>Currencies with a cross-rate table; the main coins and crypto funds</dd>
         <dt class="num">DASH</dt><dd>Market dashboard: world indices, rates, sectors, currencies, commodities, crypto</dd>
         <dt class="num">SCRN</dt><dd>Stock screener: filter US stocks by sector, valuation and momentum</dd>
         <dt class="num">MAP · FLT · SHIP · TRN</dt><dd>Live map, with flights, ships or trains turned on</dd>
@@ -166,12 +169,16 @@
       <p>Press <b>Analytics</b> in the Portfolio view (or type RISK) to see how your current holdings would have done
         over the last year: the return, how much the value swings (volatility), the Sharpe ratio, the worst fall, a
         one-in-twenty bad day (value at risk), how closely you follow the S&amp;P 500 (beta), and the split by sector.
-        Everything is converted into one currency first.</p>
+        Everything is converted into one currency first: pick it with the currency menu in the Portfolio view (US
+        dollars unless you change it), which also sets the currency the portfolio totals are shown in.</p>
 
       <h3>The market dashboard</h3>
       <p>Type DASH for one screen of world markets: stock indices, US yields and the VIX, the eleven US sector funds,
         currencies, commodities and crypto. Each tile shows today's move and a one-month line; hover the line to read a
         day's close and click the tile to open its chart.</p>
+
+      <p>FX and CRYPTO work the same way: currencies (with a table of what one unit of each buys in the others) and the
+        main cryptocurrencies, plus funds and companies tied to them.</p>
 
       <h3>The stock screener</h3>
       <p>Type SCRN to search about 2,000 US stocks worth over $2 billion. Pick a sector, add filters (for example P/E

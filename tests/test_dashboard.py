@@ -32,6 +32,17 @@ def test_dashboard_groups_and_changes(yahoo):
     assert len(yahoo.calls) == 1  # cached
 
 
+def test_fx_board_cross_rates(monkeypatch):
+    monkeypatch.setattr(market.yf, "download", fake_download({"EURUSD=X": ohlcv([1.2, 1.2, 1.25], DAYS),
+                                                                "USDJPY=X": ohlcv([150.0, 150.0, 150.0], DAYS)}))
+    data = client.get("/api/dashboard", params={"board": "fx"}).json()
+    m = data["matrix"]
+    assert m["currencies"] == ["USD", "EUR", "JPY"]
+    eur = m["rows"][1]
+    assert eur[0] == pytest.approx(1.25) and eur[2] == pytest.approx(187.5)  # 1 EUR in USD and in JPY
+    assert client.get("/api/dashboard", params={"board": "nope"}).status_code == 400
+
+
 def test_dashboard_all_missing_is_502(monkeypatch):
     monkeypatch.setattr(market.yf, "download", fake_download({}))
     assert client.get("/api/dashboard").status_code == 502

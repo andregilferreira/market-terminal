@@ -21,7 +21,7 @@ var Api = (function () {
     history: (symbol, range) => get("/api/history/" + enc(symbol) + "?range=" + enc(range)),
     search: (q) => get("/api/search?q=" + enc(q)),
     snapshot: () => get("/api/snapshot"),
-    dashboard: () => get("/api/dashboard"),
+    dashboard: (board) => get("/api/dashboard?board=" + enc(board || "dash")),
     news: (symbol) => get(symbol ? "/api/news/" + enc(symbol) : "/api/news"),
     calendar: () => get("/api/calendar"),
     macroList: () => get("/api/macro"),
@@ -38,6 +38,7 @@ var Api = (function () {
     flights: (bbox) => get("/api/flights?bbox=" + enc(bbox)),
     ships: (bbox) => get("/api/ships?bbox=" + enc(bbox)),
     trains: (bbox) => get("/api/trains?bbox=" + enc(bbox)),
+    portfolioFx: (symbols, base) => get("/api/portfolio/fx?symbols=" + enc(symbols.join(",")) + "&base=" + enc(base)),
     portfolioAnalytics: (holdings, base) => get("/api/portfolio/analytics?holdings=" +
       enc(holdings.map((h) => h.symbol + ":" + h.shares).join(",")) + "&base=" + enc(base)),
     metrics: (symbols) => get("/api/metrics?symbols=" + enc(symbols.join(","))),

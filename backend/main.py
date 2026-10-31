@@ -144,9 +144,11 @@ def snapshot() -> list[dict]:
 
 
 @app.get("/api/dashboard")
-def dashboard() -> dict:
-    """World markets for the DASH page: indices, rates, sectors, currencies, commodities and crypto."""
-    return market.get_dashboard()
+def dashboard(board: str = "dash") -> dict:
+    """Tiles for the DASH (world markets), FX (currencies and a cross-rate table) and CRYPTO pages."""
+    if board not in market.BOARDS:
+        raise HTTPException(400, "board must be dash, fx or crypto")
+    return market.get_dashboard(board)
 
 
 @app.get("/api/news")
@@ -284,6 +286,18 @@ def _parse_holdings(text: str) -> list[tuple[str, float]]:
     if not 1 <= len(holdings) <= portfolio.MAX_HOLDINGS:
         raise HTTPException(400, f"give 1 to {portfolio.MAX_HOLDINGS} holdings")
     return list(holdings.items())
+
+
+@app.get("/api/portfolio/fx")
+def portfolio_fx(symbols: str = Query(..., max_length=2000), base: str = "USD") -> dict:
+    """Each symbol's quote currency and the rate that turns one unit of it into `base` (pence included)."""
+    base = base.upper()
+    if not CURRENCY.match(base):
+        raise HTTPException(400, "base must be a 3-letter currency code")
+    wanted = list(dict.fromkeys(s.strip().upper() for s in symbols.split(",") if s.strip()))[:portfolio.MAX_HOLDINGS]
+    currencies = {s: market.currency_of(s) or "USD" for s in wanted}
+    rates = portfolio.fx_rates(sorted(set(currencies.values())), base)
+    return {"base": base, "symbols": {s: {"currency": c, "rate": rates.get(c)} for s, c in currencies.items()}}
 
 
 @app.get("/api/portfolio/analytics")

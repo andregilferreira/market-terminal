@@ -106,15 +106,19 @@
   media.addEventListener("change", () => PriceChart.applyColors());
 
   // ---- Full-screen pages (live map, screener...): each replaces the markets layout while open ----
+  function boardPage(view, board) {
+    return { view, open: () => board.open($(view), (s, name) => selectSymbol(s, name)), close: () => board.close() };
+  }
   const PAGES = {
     map: { view: "map-view", open: (arg) => LiveMap.open($("map"), $("map-layers"), $("map-status"), arg),
            close: () => LiveMap.close() },
     screener: { view: "screener-view", open: () => Screener.open($("screener-view"), (s, name) => selectSymbol(s, name)) },
     analytics: { view: "analytics-view",
-                 open: () => Analytics.open($("analytics-view"), state.portfolio, load("portfolio.base", "USD"),
+                 open: () => Analytics.open($("analytics-view"), state.portfolio, pfBase,
                                             (s) => selectSymbol(s)) },
-    dash: { view: "dash-view", open: () => Dashboard.open($("dash-view"), (s, name) => selectSymbol(s, name)),
-            close: () => Dashboard.close() },
+    dash: boardPage("dash-view", Dashboard.create("dash", "Market dashboard", "Today's move and the last month")),
+    fx: boardPage("fx-view", Dashboard.create("fx", "Currencies", "Major, cross and emerging-market rates")),
+    crypto: boardPage("crypto-view", Dashboard.create("crypto", "Crypto", "Coins in US dollars, plus related funds and stocks")),
   };
   let page = null;  // null = the markets layout
   function setPage(name, arg) {
@@ -158,6 +162,9 @@
   let searchTimer, searchSeq = 0, results = [], activeIndex = -1;
 
   function closeResults() {
+    // Cancel a search still waiting or in flight, or its results reopen the list after Enter ran a command.
+    clearTimeout(searchTimer);
+    ++searchSeq;
     resultsList.hidden = true;
     searchInput.setAttribute("aria-expanded", "false");
     activeIndex = -1;
@@ -257,6 +264,8 @@
     RISK: { label: "Portfolio analytics", page: true, run: () => setPage("analytics") },
     HEAT: { label: "Heatmap", run: () => setLeftView("heatmap") },
     DASH: { label: "Market dashboard", page: true, run: () => setPage("dash") },
+    FX: { label: "Currencies and cross rates", page: true, run: () => setPage("fx") },
+    CRYPTO: { label: "Crypto", page: true, run: () => setPage("crypto") },
     SCRN: { label: "Stock screener", page: true, run: () => setPage("screener") },
     MAP: { label: "Live map", page: true, run: () => setMapOpen(true) },
     FLT: { label: "Live flights", page: true, run: () => setMapOpen(true, "flights") },
@@ -724,13 +733,39 @@
   const signed = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + money(Math.abs(v));
   const signedPct = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2) + "%";
 
-  // Each holding valued at the latest quote; holdings without a quote yet are left out of the totals.
+  // Portfolio values are converted into one base currency (bba.portfolio.base). Each holding's cost is taken to be
+  // in the currency the symbol trades in, and converted at today's rate.
+  const BASES = ["USD", "EUR", "GBP", "CHF", "JPY", "CAD", "AUD"];
+  let pfBase = load("portfolio.base", "USD");
+  let pfFx = { key: "", symbols: {} };  // {symbol: {currency, rate}} for the current holdings and base
+  async function refreshPortfolioFx() {
+    const symbols = state.portfolio.map((h) => h.symbol);
+    const key = pfBase + ":" + symbols.join(",");
+    if (!symbols.length || key === pfFx.key) return;
+    pfFx.key = key;
+    try {
+      const data = await Api.portfolioFx(symbols, pfBase);
+      if (pfFx.key !== key) return;
+      pfFx.symbols = data.symbols;
+      renderPortfolio();
+    } catch (e) {
+      pfFx.key = "";
+      console.warn("Currency rates failed:", e);
+    }
+  }
+  const fxRate = (symbol) => {
+    const f = pfFx.symbols[symbol];
+    return f && f.rate ? f.rate : null;
+  };
+
+  // Each holding valued at the latest quote; holdings without a quote or a rate yet are left out of the totals.
   function portfolioRows() {
     const rows = state.portfolio.map((h) => {
       const q = state.quotes[h.symbol];
-      if (!q || q.price === null || q.price === undefined) return { ...h, priced: false };
-      const value = h.shares * q.price, paid = h.shares * h.cost;
-      return { ...h, priced: true, price: q.price, value, paid, day: h.shares * (q.change || 0),
+      const rate = fxRate(h.symbol);
+      if (!q || q.price === null || q.price === undefined || rate === null) return { ...h, priced: false };
+      const value = h.shares * q.price * rate, paid = h.shares * h.cost * rate;
+      return { ...h, priced: true, price: q.price, value, paid, day: h.shares * (q.change || 0) * rate,
                dayPct: q.change_pct || 0, total: value - paid, totalPct: paid ? (value / paid - 1) * 100 : 0 };
     });
     const priced = rows.filter((r) => r.priced);
@@ -777,6 +812,7 @@
   }
 
   function renderPortfolio(editing) {
+    refreshPortfolioFx();
     const box = $("portfolio");
     const plMode = load("portfolio.pl", "total");
     const { rows, totals } = portfolioRows();
@@ -789,7 +825,7 @@
         s.append(el("span", "", label), el("b", "num " + (cls || ""), value));
         return s;
       };
-      sum.append(stat("Value", money(totals.value)),
+      sum.append(stat("Value (" + pfBase + ")", money(totals.value)),
                  stat("Today", signed(totals.day) + " (" + signedPct(totals.dayPct) + ")", dirClass(totals.day)),
                  stat("Total", signed(totals.total) + " (" + signedPct(totals.totalPct) + ")", dirClass(totals.total)));
       const bar = el("div", "pf-bar");
@@ -797,6 +833,21 @@
         save("portfolio.pl", m);
         renderPortfolio();
       }));
+      const base = el("select", "pf-base");
+      base.setAttribute("aria-label", "Show values in");
+      base.title = "Currency the portfolio is shown in";
+      BASES.forEach((c) => {
+        const o = el("option", "", c);
+        o.value = c;
+        o.selected = c === pfBase;
+        base.append(o);
+      });
+      base.addEventListener("change", () => {
+        pfBase = base.value;
+        save("portfolio.base", pfBase);
+        renderPortfolio();
+      });
+      bar.append(base);
       const analytics = el("button", "chip", "Analytics");
       analytics.type = "button";
       analytics.title = "Risk and return over the last year (RISK)";
@@ -818,7 +869,9 @@
           el("span", "chg num " + (r.priced ? dirClass(pl[0]) : ""), r.priced ? signed(pl[0]) + " (" + signedPct(pl[1]) + ")" : ""),
         );
         if (r.priced) {
-          li.title = r.symbol + ": " + shares(r.shares) + " shares at " + money(r.cost) + ", now " + money(r.price) + ", today " + signed(r.day) + ", total " + signed(r.total) +
+          const cur = (pfFx.symbols[r.symbol] || {}).currency || "";
+          li.title = r.symbol + ": " + shares(r.shares) + " shares at " + money(r.cost) + " " + cur + ", now " + money(r.price) + " " + cur +
+                     "; in " + pfBase + ": today " + signed(r.day) + ", total " + signed(r.total) +
                      ", " + r.weight.toFixed(1) + "% of the portfolio";
         }
         const actions = el("span", "pf-actions");
@@ -844,7 +897,8 @@
     }
 
     children.push(holdingForm(editing));
-    const note = "Values are in each symbol's own currency and are added as-is (no FX conversion).";
+    const note = "Values in " + pfBase + ", converted at today's rates (Yahoo Finance). Costs are taken to be in " +
+                 "each symbol's own currency.";
     children.push(el("p", "pf-note", totals.missing ? note + " " + totals.missing + " without a price yet." : note));
     box.replaceChildren(...children);
     if (editing) box.querySelector(".holding-form [name=shares]").focus();
