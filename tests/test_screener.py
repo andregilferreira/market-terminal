@@ -76,3 +76,8 @@ def test_all_sectors_failing_is_502(monkeypatch):
 
     monkeypatch.setattr(screener.yf, "screen", boom)
     assert client.get("/api/screener").status_code == 502
+
+
+def test_metrics_route(yahoo):
+    data = client.get("/api/metrics", params={"symbols": "aaa,EURUSD=X"}).json()
+    assert list(data) == ["AAA"] and data["AAA"]["pe"] == 35

@@ -26,10 +26,24 @@
     try { localStorage.setItem("bba." + key, JSON.stringify(value)); } catch (e) { /* ignore */ }
   }
 
+  // Several named watchlists: bba.watchlists = {active, lists: {name: [{symbol, name}]}}. The first run moves the
+  // old single list (bba.watchlist) into "Default". state.watchlist is always the active list.
+  function loadWatchlists() {
+    const stored = load("watchlists", null);
+    if (stored && stored.lists && Object.keys(stored.lists).length) {
+      if (!stored.lists[stored.active]) stored.active = Object.keys(stored.lists)[0];
+      return stored;
+    }
+    return { active: "Default", lists: { Default: load("watchlist", DEFAULT_WATCHLIST) } };
+  }
+  const watchlists = loadWatchlists();
+
   const state = {
     symbol: load("symbol", "AAPL"),
     range: load("range", "6M"),
-    watchlist: load("watchlist", DEFAULT_WATCHLIST),
+    watchlist: watchlists.lists[watchlists.active],
+    metrics: {},  // symbol -> screener row (P/E, market cap...), US stocks over $2B only
+    columns: load("watchlist.columns", []),  // extra figures shown under each watchlist row
     quotes: {},  // symbol -> latest quote from /api/quotes or /api/quote
     pendingName: "",  // name from search/watchlist, shown until the quote arrives
     indicators: load("indicators", {}),  // {ma20, ma50, ma200, rsi} toggles
@@ -308,12 +322,173 @@
   function toggleWatchlist(symbol, name) {
     if (inWatchlist(symbol)) state.watchlist = state.watchlist.filter((w) => w.symbol !== symbol);
     else state.watchlist.push({ symbol, name: name || "" });
-    save("watchlist", state.watchlist);
+    saveWatchlists();
     renderWatchlist();
     renderQuoteHeader();
     refreshQuotes();
   }
+  function saveWatchlists() {
+    watchlists.lists[watchlists.active] = state.watchlist;
+    save("watchlists", watchlists);
+  }
+
+  // Extra figures a watchlist row can show under the name (from /api/metrics).
+  const fixed = (v, d) => (v === null || v === undefined ? "–" : v.toFixed(d));
+  const COLUMNS = [
+    ["market_cap", "Mkt cap", (m) => fmtCompact(m.market_cap)],
+    ["pe", "P/E", (m) => fixed(m.pe, 1)],
+    ["forward_pe", "Fwd P/E", (m) => fixed(m.forward_pe, 1)],
+    ["div_yield", "Yield", (m) => (m.div_yield === null ? "–" : m.div_yield.toFixed(2) + "%")],
+    ["change_52w_pct", "1Y", (m) => (m.change_52w_pct === null ? "–"
+      : (m.change_52w_pct > 0 ? "+" : "") + m.change_52w_pct.toFixed(1) + "%")],
+    ["avg_volume", "Avg vol", (m) => fmtCompact(m.avg_volume)],
+    ["rating", "Rating", (m) => fixed(m.rating, 1)],
+    ["range_52w", "52w range", null],
+  ];
+  let watchlistEdit = null;  // null | "new" | "rename" | "delete" | "columns"
+
+  function switchWatchlist(name) {
+    saveWatchlists();
+    watchlists.active = name;
+    state.watchlist = watchlists.lists[name];
+    save("watchlists", watchlists);
+    renderWatchlist();
+    refreshQuotes();
+  }
+
+  function chipButton(text, title, onClick, active) {
+    const b = el("button", "chip" + (active ? " active" : ""), text);
+    b.type = "button";
+    b.title = title;
+    b.addEventListener("click", onClick);
+    return b;
+  }
+
+  function watchlistNameForm() {
+    const renaming = watchlistEdit === "rename";
+    const form = el("form", "wl-form");
+    const input = el("input");
+    Object.assign(input, { maxLength: 24, placeholder: "Watchlist name", value: renaming ? watchlists.active : "" });
+    input.setAttribute("aria-label", "Watchlist name");
+    form.append(input, el("button", "btn", renaming ? "Rename" : "Create"));
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = input.value.trim();
+      if (!name || (watchlists.lists[name] && name !== watchlists.active)) { input.focus(); return; }
+      watchlistEdit = null;
+      if (!renaming) {
+        saveWatchlists();
+        watchlists.lists[name] = [];
+        switchWatchlist(name);
+        return;
+      }
+      const renamed = {};
+      Object.entries(watchlists.lists).forEach(([k, v]) => { renamed[k === watchlists.active ? name : k] = v; });
+      watchlists.lists = renamed;
+      watchlists.active = name;
+      save("watchlists", watchlists);
+      renderWatchlist();
+    });
+    setTimeout(() => input.focus(), 0);
+    return form;
+  }
+
+  function renderWatchlistBar() {
+    const bar = $("watchlist-bar");
+    const pick = el("select");
+    pick.setAttribute("aria-label", "Watchlist");
+    Object.keys(watchlists.lists).forEach((name) => {
+      const o = el("option", "", name + " (" + watchlists.lists[name].length + ")");
+      o.value = name;
+      o.selected = name === watchlists.active;
+      pick.append(o);
+    });
+    pick.addEventListener("change", () => { watchlistEdit = null; switchWatchlist(pick.value); });
+    const toggle = (mode) => () => { watchlistEdit = watchlistEdit === mode ? null : mode; renderWatchlistBar(); };
+    const row = el("div", "wl-row");
+    row.append(pick,
+               chipButton("New", "Create a watchlist", toggle("new"), watchlistEdit === "new"),
+               chipButton("Rename", "Rename this watchlist", toggle("rename"), watchlistEdit === "rename"),
+               chipButton("Columns", "Choose figures shown under each symbol", toggle("columns"), watchlistEdit === "columns"));
+    if (Object.keys(watchlists.lists).length > 1) {
+      row.append(chipButton("Delete", "Delete this watchlist", toggle("delete"), watchlistEdit === "delete"));
+    }
+    const parts = [row];
+    if (watchlistEdit === "new" || watchlistEdit === "rename") {
+      parts.push(watchlistNameForm());
+    } else if (watchlistEdit === "delete") {
+      const box = el("div", "wl-form");
+      box.append(el("span", "", "Delete “" + watchlists.active + "”?"),
+                 chipButton("Delete", "Delete it", () => {
+                   delete watchlists.lists[watchlists.active];
+                   watchlistEdit = null;
+                   watchlists.active = Object.keys(watchlists.lists)[0];
+                   state.watchlist = watchlists.lists[watchlists.active];
+                   save("watchlists", watchlists);
+                   renderWatchlist();
+                   refreshQuotes();
+                 }),
+                 chipButton("Keep", "Cancel", () => { watchlistEdit = null; renderWatchlistBar(); }));
+      parts.push(box);
+    } else if (watchlistEdit === "columns") {
+      const chips = el("div", "chips wl-columns");
+      COLUMNS.forEach(([key, label]) => {
+        chips.append(chipButton(label, "Show " + label, () => {
+          state.columns = state.columns.includes(key) ? state.columns.filter((c) => c !== key) : [...state.columns, key];
+          save("watchlist.columns", state.columns);
+          renderWatchlist();
+        }, state.columns.includes(key)));
+      });
+      parts.push(chips, el("p", "pf-note", "Figures cover US stocks over $2B, from the screener's hourly data."));
+    }
+    bar.replaceChildren(...parts);
+  }
+
+  // A thin bar: where today's price sits between the 52-week low and high.
+  function rangeBar(m, price) {
+    const box = el("span", "wl-range");
+    if (!m.low_52w || !m.high_52w || m.high_52w <= m.low_52w) return box;
+    const pos = Math.max(0, Math.min(1, ((price ?? m.price) - m.low_52w) / (m.high_52w - m.low_52w)));
+    const track = el("span", "wl-range-track");
+    const dot = el("span", "wl-range-dot");
+    dot.style.left = (pos * 100).toFixed(1) + "%";
+    track.append(dot);
+    box.title = "52-week range " + m.low_52w.toFixed(2) + " – " + m.high_52w.toFixed(2);
+    box.append(el("span", "", m.low_52w.toFixed(0)), track, el("span", "", m.high_52w.toFixed(0)));
+    return box;
+  }
+
+  function metricsLine(w, q) {
+    const m = state.metrics[w.symbol];
+    if (!state.columns.length || !m) return null;
+    const line = el("span", "wl-metrics num");
+    COLUMNS.forEach(([key, label, fmt]) => {
+      if (!state.columns.includes(key)) return;
+      line.append(key === "range_52w" ? rangeBar(m, q && q.price) : el("span", "", label + " " + fmt(m)));
+    });
+    return line;
+  }
+
+  // Fetched once per set of symbols (the server's copy only changes hourly).
+  let metricsFor = "";
+  async function refreshMetrics() {
+    const symbols = state.watchlist.map((w) => w.symbol).filter((s) => /^[A-Z][A-Z.]*$/.test(s));
+    const key = symbols.join(",");
+    if (!state.columns.length || !symbols.length || key === metricsFor) return;
+    metricsFor = key;
+    try {
+      Object.assign(state.metrics, await Api.metrics(symbols));
+      renderWatchlist();
+    } catch (e) {
+      metricsFor = "";
+      console.warn("Watchlist figures failed:", e);
+    }
+  }
+
   function renderWatchlist() {
+    // Quote refreshes redraw the list every minute; leave a half-typed name alone.
+    if (watchlistEdit !== "new" && watchlistEdit !== "rename") renderWatchlistBar();
+    refreshMetrics();
     const list = $("watchlist-items");
     list.replaceChildren();
     $("watchlist-empty").hidden = state.watchlist.length > 0;
@@ -334,6 +509,8 @@
         el("span", "chg num " + (q ? dirClass(q.change) : ""), q ? fmtPct(q) : ""),
         remove,
       );
+      const extra = metricsLine(w, q);
+      if (extra) li.append(extra);
       li.addEventListener("click", () => selectSymbol(w.symbol, w.name));
       li.addEventListener("keydown", (e) => { if (e.key === "Enter") selectSymbol(w.symbol, w.name); });
       list.append(li);
@@ -736,7 +913,7 @@
       checkAlerts();
       // Fill in a missing watchlist name now that we know it.
       const w = state.watchlist.find((x) => x.symbol === symbol);
-      if (w && !w.name && q.name) { w.name = q.name; save("watchlist", state.watchlist); renderWatchlist(); }
+      if (w && !w.name && q.name) { w.name = q.name; saveWatchlists(); renderWatchlist(); }
     } catch (e) {
       if (symbol !== state.symbol) return;
       quoteError = e.status === 404 ? "No data for " + symbol : "Quote unavailable right now";

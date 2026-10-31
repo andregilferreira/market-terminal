@@ -249,6 +249,13 @@ def run_screen(filters: str = Query("", max_length=400), sector: str = "", sort:
     return screener.screen(parsed, sector or None, sort, desc, limit)
 
 
+@app.get("/api/metrics")
+def stock_metrics(symbols: str = Query(..., max_length=2000)) -> dict:
+    """Valuation figures for up to 100 symbols from the screener's snapshot: {symbol: row}. US stocks over $2B only."""
+    wanted = [s.strip().upper() for s in symbols.split(",") if s.strip()][:100]
+    return screener.metrics(wanted)
+
+
 TRAIL_ID = re.compile(r"^[A-Za-z0-9:/._-]{1,64}$")
 
 

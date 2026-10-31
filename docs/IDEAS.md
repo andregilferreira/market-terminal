@@ -64,7 +64,9 @@ Features that need no paid key. They're built one at a time in the suggested ord
     (`yf.screen`) returns US stocks over $2B on NYSE/Nasdaq (~1,900) in about 15 requests, one sector at a time
     (it has no sector field), cached 1 h and filtered server-side. Presets and saved screens (`bba.screens`). Beta,
     margins and revenue growth aren't in Yahoo's screener quotes, so they're not filters.
-15. **Multiple watchlists with columns** (Koyfin): named lists and a column picker.
+15. **(done)** **Multiple watchlists with columns** (Koyfin): named lists (`bba.watchlists`, the old `bba.watchlist`
+    becomes "Default") and a Columns picker (`bba.watchlist.columns`) adding market cap, P/E, yield, 1Y, volume,
+    rating and a 52-week range bar under each row, from `/api/metrics` (the screener snapshot, US stocks only).
 16. **Market dashboard** (`DASH`, Koyfin): indices, sectors, FX, commodities, crypto, yields and VIX on one screen.
 17. **Company snapshot** (Koyfin): upgraded Company tab header with ratios, analyst targets and a mini chart.
 18. **Portfolio analytics** (Fincept): Sharpe, volatility, drawdown, VaR, beta vs SPY, sector allocation.

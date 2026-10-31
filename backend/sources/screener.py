@@ -68,6 +68,7 @@ def _row(q: dict, sector: str) -> dict:
            "currency": q.get("currency") or "USD"}
     for field, key in FIELDS.items():
         row[field] = _rating(q.get("averageAnalystRating")) if key is None else _num(q.get(key))
+    row["high_52w"], row["low_52w"] = _num(q.get("fiftyTwoWeekHigh")), _num(q.get("fiftyTwoWeekLow"))
     # Yahoo sends these two as fractions (-0.12), unlike the other percentages.
     for field in ("from_high_pct", "vs_200d_pct"):
         if row[field] is not None:
@@ -154,3 +155,9 @@ def screen(filters: list[tuple[str, str, float]], sector: str | None = None, sor
         rows = present + [r for r in rows if r[sort] is None]  # missing values last either way
     return {"time": data["time"], "universe": len(data["rows"]), "matches": len(rows), "failed": data["failed"],
             "rows": rows[:limit], "sectors": SECTORS, "source": "Yahoo Finance", "url": "https://finance.yahoo.com/screener"}
+
+
+def metrics(symbols: list[str]) -> dict[str, dict]:
+    """Screener rows for these symbols (watchlist columns); symbols outside the universe are simply missing."""
+    wanted = set(symbols)
+    return {r["symbol"]: r for r in universe()["rows"] if r["symbol"] in wanted}
