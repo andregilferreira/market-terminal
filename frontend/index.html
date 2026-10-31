@@ -77,6 +77,7 @@
 
   <section class="panel page-view" id="screener-view" aria-label="Stock screener" hidden></section>
   <section class="panel page-view" id="dash-view" aria-label="Market dashboard" hidden></section>
+  <section class="panel page-view" id="analytics-view" aria-label="Portfolio analytics" hidden></section>
 
   <dialog id="guide" class="guide" aria-labelledby="guide-title">
     <header class="guide-head">
@@ -117,6 +118,7 @@
         <dt class="num">AAPL ALRT</dt><dd>Set a price alert</dd>
         <dt class="num">N · CAL · ECO</dt><dd>News, economic calendar, macro</dd>
         <dt class="num">PORT · HEAT</dt><dd>Portfolio, heatmap</dd>
+        <dt class="num">RISK</dt><dd>Portfolio analytics: return, swings, worst fall and risk over the last year</dd>
         <dt class="num">AAPL DES</dt><dd>Company overview: what it does, key figures, a year of price and analysts</dd>
         <dt class="num">DASH</dt><dd>Market dashboard: world indices, rates, sectors, currencies, commodities, crypto</dd>
         <dt class="num">SCRN</dt><dd>Stock screener: filter US stocks by sector, valuation and momentum</dd>
@@ -159,6 +161,12 @@
           and ETFs).</li>
         <li><b>Research</b>: AI research notes, not available yet.</li>
       </ul>
+
+      <h3>Portfolio analytics</h3>
+      <p>Press <b>Analytics</b> in the Portfolio view (or type RISK) to see how your current holdings would have done
+        over the last year: the return, how much the value swings (volatility), the Sharpe ratio, the worst fall, a
+        one-in-twenty bad day (value at risk), how closely you follow the S&amp;P 500 (beta), and the split by sector.
+        Everything is converted into one currency first.</p>
 
       <h3>The market dashboard</h3>
       <p>Type DASH for one screen of world markets: stock indices, US yields and the VIX, the eleven US sector funds,
@@ -221,6 +229,7 @@
   <script src="js/map.js"></script>
   <script src="js/screener.js"></script>
   <script src="js/dashboard.js"></script>
+  <script src="js/analytics.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

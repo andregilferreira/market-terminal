@@ -232,3 +232,31 @@ def get_dashboard() -> dict:
         return {"time": time.time(), "groups": groups}
 
     return cache.remember("dashboard", cache.TTL_HISTORY, fetch)
+
+
+def currency_of(symbol: str) -> str | None:
+    """The currency Yahoo quotes this symbol in (e.g. "USD", "EUR", "GBp" for pence). Cached daily."""
+    return _details(symbol.strip().upper())["currency"]
+
+
+def get_closes(symbols: list[str], period: str = "1y") -> dict[str, list[list]]:
+    """Daily closes per symbol, {symbol: [[YYYY-MM-DD, close], ...]}, from one batched download; cached 1 hour.
+
+    Symbols Yahoo doesn't know come back empty.
+    """
+    symbols = sorted(set(symbols))
+
+    def fetch():
+        try:
+            data = yf.download(symbols, period=period, interval="1d", group_by="ticker",
+                               auto_adjust=True, progress=False, threads=True)
+        except Exception as exc:
+            raise MarketDataError(f"Yahoo request failed: {exc}") from exc
+        result = {}
+        for symbol in symbols:
+            frame = _frame_for(data, symbol)
+            result[symbol] = [] if frame is None else [
+                [d.strftime("%Y-%m-%d"), v] for d, c in frame["Close"].items() if (v := _num(c)) is not None]
+        return result
+
+    return cache.remember(f"closes:{period}:{','.join(symbols)}", 60 * 60, fetch)

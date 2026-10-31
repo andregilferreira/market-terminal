@@ -110,6 +110,9 @@
     map: { view: "map-view", open: (arg) => LiveMap.open($("map"), $("map-layers"), $("map-status"), arg),
            close: () => LiveMap.close() },
     screener: { view: "screener-view", open: () => Screener.open($("screener-view"), (s, name) => selectSymbol(s, name)) },
+    analytics: { view: "analytics-view",
+                 open: () => Analytics.open($("analytics-view"), state.portfolio, load("portfolio.base", "USD"),
+                                            (s) => selectSymbol(s)) },
     dash: { view: "dash-view", open: () => Dashboard.open($("dash-view"), (s, name) => selectSymbol(s, name)),
             close: () => Dashboard.close() },
   };
@@ -251,6 +254,7 @@
     CAL: { label: "Economic calendar", run: () => showTab("calendar") },
     ECO: { label: "Macro", run: () => showTab("macro") },
     PORT: { label: "Portfolio", run: () => setLeftView("portfolio") },
+    RISK: { label: "Portfolio analytics", page: true, run: () => setPage("analytics") },
     HEAT: { label: "Heatmap", run: () => setLeftView("heatmap") },
     DASH: { label: "Market dashboard", page: true, run: () => setPage("dash") },
     SCRN: { label: "Stock screener", page: true, run: () => setPage("screener") },
@@ -793,6 +797,11 @@
         save("portfolio.pl", m);
         renderPortfolio();
       }));
+      const analytics = el("button", "chip", "Analytics");
+      analytics.type = "button";
+      analytics.title = "Risk and return over the last year (RISK)";
+      analytics.addEventListener("click", () => setPage("analytics"));
+      bar.append(analytics);
       children.push(sum, bar);
 
       const list = el("ul", "watchlist pf-list");

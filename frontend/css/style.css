@@ -648,6 +648,21 @@ button, input, select { font: inherit; color: inherit; }
 .ov-ratio dd { margin: 0; }
 .ov-ratio dt { font-weight: 400; }
 
+/* Portfolio analytics */
+.an-top { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.an-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.an-note { margin: 4px 0 0; color: var(--muted); font-size: 11px; line-height: 1.4; }
+.macro-value.up { color: var(--up); }
+.macro-value.down { color: var(--down); }
+.an-bars { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.an-bar-row { display: grid; grid-template-columns: minmax(90px, 160px) 1fr 52px; align-items: center; gap: 8px;
+              font-size: 12px; }
+.an-bar-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.an-bar-track { height: 8px; }
+.an-bar { height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; }
+.an-bar-value { text-align: right; }
+.an-th { display: block; padding: 6px 8px; color: var(--muted); font-size: 12px; font-weight: 400; }
+
 /* Market dashboard */
 .dash-group { margin-top: 14px; }
 .dash-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }

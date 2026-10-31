@@ -72,7 +72,9 @@ Features that need no paid key. They're built one at a time in the suggested ord
 17. **(done)** **Company snapshot** (Koyfin): an Overview view, first in the Company tab (also `DES`, Bloomberg's
     code): profile and description, a 1-year price line, next earnings, ~20 key figures from Yahoo's info
     (`/api/profile`) and the analyst consensus and target range.
-18. **Portfolio analytics** (Fincept): Sharpe, volatility, drawdown, VaR, beta vs SPY, sector allocation.
+18. **(done)** **Portfolio analytics** (`RISK`, Fincept): today's holdings as if held for a year, converted into
+    one base currency (pence handled): return, volatility, Sharpe (vs 3M T-bill), worst fall, 1-day 95% VaR, beta and
+    correlation vs SPY, sector bars, per-holding contribution (`sources/portfolio.py`).
 19. **Crypto, FX and portfolio base currency** (Fincept): `FX` / `CRYPTO` views and FX conversion in PORT.
 20. **DCF valuation** (Fincept): editable DCF from EDGAR free cash flow, with a sensitivity table.
 21. **World Bank macro** (Fincept, no key): GDP, inflation, unemployment, debt per country in the Macro tab.

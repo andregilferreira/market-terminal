@@ -38,6 +38,8 @@ var Api = (function () {
     flights: (bbox) => get("/api/flights?bbox=" + enc(bbox)),
     ships: (bbox) => get("/api/ships?bbox=" + enc(bbox)),
     trains: (bbox) => get("/api/trains?bbox=" + enc(bbox)),
+    portfolioAnalytics: (holdings, base) => get("/api/portfolio/analytics?holdings=" +
+      enc(holdings.map((h) => h.symbol + ":" + h.shares).join(",")) + "&base=" + enc(base)),
     metrics: (symbols) => get("/api/metrics?symbols=" + enc(symbols.join(","))),
     screener: (q) => get("/api/screener?" + new URLSearchParams(q).toString()),
     trail: (kind, id) => get("/api/trail?kind=" + enc(kind) + "&id=" + enc(id)),

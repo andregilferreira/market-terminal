@@ -20,6 +20,7 @@ from backend.sources import (
     market,
     news,
     options,
+    portfolio,
     screener,
     ships,
     trails,
@@ -92,6 +93,11 @@ def flights_rate_limited(request: Request, exc: flights.FlightsRateLimited) -> J
     headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after is not None else {}
     return JSONResponse(status_code=429, headers=headers,
                         content={"detail": str(exc), "retry_after": exc.retry_after})
+
+
+@app.exception_handler(portfolio.PortfolioError)
+def portfolio_error(request: Request, exc: portfolio.PortfolioError) -> JSONResponse:
+    return JSONResponse(status_code=422, content={"detail": str(exc)})
 
 
 @app.exception_handler(screener.ScreenerError)
@@ -259,6 +265,33 @@ def run_screen(filters: str = Query("", max_length=400), sector: str = "", sort:
     if sort not in (*screener.FIELDS, "symbol", "name", "sector"):
         raise HTTPException(400, "unknown sort field")
     return screener.screen(parsed, sector or None, sort, desc, limit)
+
+
+CURRENCY = re.compile(r"^[A-Z]{3}$")
+
+
+def _parse_holdings(text: str) -> list[tuple[str, float]]:
+    holdings: dict[str, float] = {}
+    try:
+        for part in filter(None, text.split(",")):
+            symbol, shares = part.rsplit(":", 1)
+            symbol = symbol.strip().upper()
+            if not symbol or len(symbol) > 20 or not float(shares) > 0:
+                raise ValueError
+            holdings[symbol] = holdings.get(symbol, 0) + float(shares)
+    except ValueError:
+        raise HTTPException(400, "holdings must look like AAPL:10,MSFT:2.5")
+    if not 1 <= len(holdings) <= portfolio.MAX_HOLDINGS:
+        raise HTTPException(400, f"give 1 to {portfolio.MAX_HOLDINGS} holdings")
+    return list(holdings.items())
+
+
+@app.get("/api/portfolio/analytics")
+def portfolio_analytics(holdings: str = Query(..., max_length=2000), base: str = "USD") -> dict:
+    """A year of the current holdings as if held, in `base`: return, volatility, Sharpe, drawdown, VaR, beta..."""
+    if not CURRENCY.match(base.upper()):
+        raise HTTPException(400, "base must be a 3-letter currency code")
+    return portfolio.analyze(_parse_holdings(holdings), base)
 
 
 @app.get("/api/metrics")
