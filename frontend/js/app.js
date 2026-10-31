@@ -91,19 +91,27 @@
   });
   media.addEventListener("change", () => PriceChart.applyColors());
 
-  // ---- Live map (map.js): replaces the markets layout while open ----
-  let mapOpen = false;
-  function setMapOpen(open, layer) {
-    if (open === mapOpen && !layer) return;
-    mapOpen = open;
-    document.querySelector(".layout").hidden = open;
-    $("map-view").hidden = !open;
-    $("map-btn").textContent = open ? "Markets" : "Map";
-    $("map-btn").setAttribute("aria-pressed", String(open));
-    if (open) LiveMap.open($("map"), $("map-layers"), $("map-status"), layer);
-    else LiveMap.close();
+  // ---- Full-screen pages (live map, screener...): each replaces the markets layout while open ----
+  const PAGES = {
+    map: { view: "map-view", open: (arg) => LiveMap.open($("map"), $("map-layers"), $("map-status"), arg),
+           close: () => LiveMap.close() },
+    screener: { view: "screener-view", open: () => Screener.open($("screener-view"), (s, name) => selectSymbol(s, name)) },
+  };
+  let page = null;  // null = the markets layout
+  function setPage(name, arg) {
+    if (name === page && !arg) return;
+    if (page && page !== name && PAGES[page].close) PAGES[page].close();
+    page = name;
+    document.querySelector(".layout").hidden = !!name;
+    Object.entries(PAGES).forEach(([key, p]) => { $(p.view).hidden = key !== name; });
+    $("map-btn").textContent = name ? "Markets" : "Map";
+    $("map-btn").setAttribute("aria-pressed", String(!!name));
+    if (name) PAGES[name].open(arg);
   }
-  $("map-btn").addEventListener("click", () => setMapOpen(!mapOpen));
+  function setMapOpen(open, layer) {
+    setPage(open ? "map" : null, layer);
+  }
+  $("map-btn").addEventListener("click", () => setPage(page ? null : "map"));
 
   // ---- Guide: a dialog for new users, offered once on the first visit (bba.guideSeen) ----
   const guide = $("guide");
@@ -227,10 +235,11 @@
     ECO: { label: "Macro", run: () => showTab("macro") },
     PORT: { label: "Portfolio", run: () => setLeftView("portfolio") },
     HEAT: { label: "Heatmap", run: () => setLeftView("heatmap") },
-    MAP: { label: "Live map", map: true, run: () => setMapOpen(true) },
-    FLT: { label: "Live flights", map: true, run: () => setMapOpen(true, "flights") },
-    SHIP: { label: "Live ships", map: true, run: () => setMapOpen(true, "ships") },
-    TRN: { label: "Live trains", map: true, run: () => setMapOpen(true, "trains") },
+    SCRN: { label: "Stock screener", page: true, run: () => setPage("screener") },
+    MAP: { label: "Live map", page: true, run: () => setMapOpen(true) },
+    FLT: { label: "Live flights", page: true, run: () => setMapOpen(true, "flights") },
+    SHIP: { label: "Live ships", page: true, run: () => setMapOpen(true, "ships") },
+    TRN: { label: "Live trains", page: true, run: () => setMapOpen(true, "trains") },
     GUIDE: { label: "Guide for new users", overlay: true, run: () => openGuide() },
     HELP: { label: "List commands", run: () => showHelp() },
   };
@@ -254,7 +263,7 @@
     return COMMANDS[c.code].label + (c.arg ? " (" + c.arg + ")" : "");
   }
   function runCommand(c) {
-    if (!COMMANDS[c.code].map && !COMMANDS[c.code].overlay) setMapOpen(false);
+    if (!COMMANDS[c.code].page && !COMMANDS[c.code].overlay) setPage(null);
     COMMANDS[c.code].run(c.symbol, c.arg);
   }
   function openTab(tab, symbol) {
@@ -907,7 +916,7 @@
 
   // ---- Selection ----
   function selectSymbol(symbol, name) {
-    setMapOpen(false);  // picking a ticker (search, snapshot strip) goes back to the markets view
+    setPage(null);  // picking a ticker (search, snapshot strip, screener row) goes back to the markets view
     symbol = symbol.toUpperCase();
     state.symbol = symbol;
     save("symbol", symbol);

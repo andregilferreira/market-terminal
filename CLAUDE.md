@@ -18,8 +18,9 @@ quote refresh; alert symbols join the batched quote request, and the refresh tim
 only while alerts are waiting. Notification permission is requested on the click that creates an alert. Portfolio values stay in each
 symbol's own currency (no FX conversion). Ownership loads holders and insider trades separately, so non-SEC stocks (e.g. SAP.DE) still show
 holders. `scrollToPending()` lets commands such as `DVD`, `ANR` and `HDS` jump to a section once it has rendered.
-The live map (`map.js`, `LiveMap` global) replaces the markets layout while open (`setMapOpen` in `app.js`; picking a
-ticker or a non-map command closes it). Each entry in its `LAYERS` table (flights, ships, trains) defines
+Full-screen pages replace the markets layout while open: `PAGES` + `setPage(name)` in `app.js` (commands with
+`page: true` keep it; picking a ticker or another command goes back to markets). Pages: the live map (`map.js`,
+`LiveMap` global) and the screener (`screener.js`, `Screener` global). Each entry in its `LAYERS` table (flights, ships, trains) defines
 fetch, marker, popup, status and an optional note line, and polls only while the map is open and the tab visible. Leaflet is loaded with
 `L_DISABLE_3D` and tile `will-change` off, because per-tile GPU layers showed hairline seams at 135% display scaling.
 The beginner guide is a `<dialog id="guide">` written in `index.html`; update its text whenever a feature, command,
@@ -89,6 +90,10 @@ and is offered once in a toast on the first visit (`bba.guideSeen`).
   `Enroute` stop's estimated minus scheduled arrival) and Digitraffic Finland (REST positions + one GraphQL query for
   type, route and delay, matched on number/departure date; details optional). Each feed is fetched whole, cached
   60 s (details 5 min) and filtered by box; one failing source is skipped and listed in `failed`. GB needs Network Rail.
+- Screener (`screener.py`): `yf.screen` with an `EquityQuery` (US, NMS/NYQ, cap ≥ $2B), one sector per query
+  because quotes carry no sector; pages of 250, run sequentially under a lock, cached 1 h (10 min if a sector
+  failed). Preferred shares (`-P` symbols, no own market cap) are dropped. Yahoo sends `fiftyTwoWeekHighChangePercent`
+  and `twoHundredDayAverageChangePercent` as fractions but other percentages in percent; rows store percent.
 - Trails (`trails.py`): flights, ships and trains record every fetched position in memory (6 h, 500 points, 200 m
   minimum step; cleared on restart), so a path starts when the server first sees an object. `/api/trail` for a plane
   first tries OpenSky's experimental `/tracks/all?time=0` (cached 5 min; any failure falls back to the recording).

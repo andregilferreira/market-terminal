@@ -20,6 +20,7 @@ from backend.sources import (
     market,
     news,
     options,
+    screener,
     ships,
     trails,
     trains,
@@ -91,6 +92,11 @@ def flights_rate_limited(request: Request, exc: flights.FlightsRateLimited) -> J
     headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after is not None else {}
     return JSONResponse(status_code=429, headers=headers,
                         content={"detail": str(exc), "retry_after": exc.retry_after})
+
+
+@app.exception_handler(screener.ScreenerError)
+def screener_failed(request: Request, exc: screener.ScreenerError) -> JSONResponse:
+    return JSONResponse(status_code=502, content={"detail": str(exc)})
 
 
 @app.exception_handler(edgar.NotInEdgar)
@@ -226,6 +232,21 @@ def live_ships(bbox: str) -> dict:
 def live_trains(bbox: str) -> dict:
     """Trains in a box (south,west,north,east): US/Canada from Amtraker and Finland from Digitraffic."""
     return trains.get_trains(*_parse_bbox(bbox))
+
+
+@app.get("/api/screener")
+def run_screen(filters: str = Query("", max_length=400), sector: str = "", sort: str = "market_cap",
+               desc: bool = True, limit: int = Query(200, ge=1, le=1000)) -> dict:
+    """US stocks over $2B matching every filter, e.g. /api/screener?filters=pe:lt:20;div_yield:gt:3&sort=div_yield."""
+    try:
+        parsed = screener.parse_filters(filters)
+    except ValueError as exc:
+        raise HTTPException(400, f"bad filters: {exc}")
+    if sector and sector not in screener.SECTORS:
+        raise HTTPException(400, "unknown sector")
+    if sort not in (*screener.FIELDS, "symbol", "name", "sector"):
+        raise HTTPException(400, "unknown sort field")
+    return screener.screen(parsed, sector or None, sort, desc, limit)
 
 
 TRAIL_ID = re.compile(r"^[A-Za-z0-9:/._-]{1,64}$")

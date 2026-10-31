@@ -74,6 +74,8 @@
     <div id="map" class="map"></div>
   </section>
 
+  <section class="panel page-view" id="screener-view" aria-label="Stock screener" hidden></section>
+
   <dialog id="guide" class="guide" aria-labelledby="guide-title">
     <header class="guide-head">
       <h2 id="guide-title">Guide</h2>
@@ -111,6 +113,7 @@
         <dt class="num">AAPL ALRT</dt><dd>Set a price alert</dd>
         <dt class="num">N · CAL · ECO</dt><dd>News, economic calendar, macro</dd>
         <dt class="num">PORT · HEAT</dt><dd>Portfolio, heatmap</dd>
+        <dt class="num">SCRN</dt><dd>Stock screener: filter US stocks by sector, valuation and momentum</dd>
         <dt class="num">MAP · FLT · SHIP · TRN</dt><dd>Live map, with flights, ships or trains turned on</dd>
         <dt class="num">?</dt><dd>The full list of commands (GUIDE opens this page)</dd>
       </dl>
@@ -149,6 +152,12 @@
           and ETFs).</li>
         <li><b>Research</b>: AI research notes, not available yet.</li>
       </ul>
+
+      <h3>The stock screener</h3>
+      <p>Type SCRN to search about 2,000 US stocks worth over $2 billion. Pick a sector, add filters (for example P/E
+        below 15, or dividend yield above 3%), or start from a preset. Click a column title to sort and a row to open
+        that stock. Name a screen and press <b>Save</b> to keep it. The data comes from Yahoo Finance's screener and
+        refreshes every hour. Press <b>Markets</b> to go back.</p>
 
       <h3>The live map</h3>
       <p>Press <b>Map</b> (or type MAP) to swap the markets view for a world map; press <b>Markets</b> to go back.
@@ -198,6 +207,7 @@
   <script src="js/sparkline.js"></script>
   <script src="js/curve.js"></script>
   <script src="js/map.js"></script>
+  <script src="js/screener.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

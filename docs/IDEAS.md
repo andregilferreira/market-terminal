@@ -60,8 +60,10 @@ Features that need no paid key. They're built one at a time in the suggested ord
     everything in view. Positions we see are recorded in memory
     (`sources/trails.py`, 6 h, 500 points); planes first try OpenSky `/tracks` (full flight, experimental), falling
     back to the recorded trail (checked live 2026-10-31: anonymous `/tracks` works). Ship trails only start when we first see the ship (no free AIS history).
-14. **Stock screener** (`SCRN`, Koyfin): daily S&P 500 snapshot built in the background from yfinance, filtered
-    server-side; saved screens.
+14. **(done)** **Stock screener** (`SCRN`, Koyfin): instead of 500 slow `.info` calls, Yahoo's own screener
+    (`yf.screen`) returns US stocks over $2B on NYSE/Nasdaq (~1,900) in about 15 requests, one sector at a time
+    (it has no sector field), cached 1 h and filtered server-side. Presets and saved screens (`bba.screens`). Beta,
+    margins and revenue growth aren't in Yahoo's screener quotes, so they're not filters.
 15. **Multiple watchlists with columns** (Koyfin): named lists and a column picker.
 16. **Market dashboard** (`DASH`, Koyfin): indices, sectors, FX, commodities, crypto, yields and VIX on one screen.
 17. **Company snapshot** (Koyfin): upgraded Company tab header with ratios, analyst targets and a mini chart.

@@ -612,6 +612,41 @@ button, input, select { font: inherit; color: inherit; }
 .map .leaflet-control-layers label { margin: 2px 0; }
 .map .leaflet-control-layers input { accent-color: var(--accent); }
 
+/* Full-screen pages other than the map (screener, dashboard...) */
+.page-view { flex: 1; margin: 12px; min-height: 520px; padding: 14px 16px; overflow: auto; }
+.page-view h2 { margin: 0; font-size: 16px; font-weight: 600; }
+
+/* Screener */
+.screen-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.screen-status { margin: 0; font-size: 12px; }
+.screen-status a { color: var(--accent); }
+.screen-controls { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.screen-line, .screen-filter, .screen-save { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.screen-filters { display: flex; flex-direction: column; gap: 6px; }
+.screen-controls select, .screen-controls input { padding: 4px 8px; background: var(--panel); border: 1px solid var(--border);
+                                                  border-radius: 4px; font-size: 13px; }
+.screen-filter input { width: 110px; font-family: var(--font-num); }
+.screen-save { margin-left: 8px; }
+.screen-save input { width: 150px; font-size: 12px; padding: 2px 8px; }
+.screen-save .btn { padding: 2px 10px; font-size: 12px; }
+.chip-x { margin-left: -4px; padding: 1px 5px; }
+.screen-results { overflow-x: auto; }
+.screen-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.screen-table th { position: sticky; top: 0; background: var(--panel); border-bottom: 1px solid var(--border);
+                   text-align: left; white-space: nowrap; }
+.screen-table th button { width: 100%; padding: 6px 8px; background: none; border: 0; color: var(--muted);
+                          font-size: 12px; text-align: inherit; cursor: pointer; }
+.screen-table th button:hover { color: var(--text); }
+.screen-table th.num { text-align: right; }
+.screen-table td { padding: 5px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.screen-table td.num { text-align: right; font-family: var(--font-num); }
+.screen-table td.sym { text-align: left; font-weight: 600; }
+.screen-table td.name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.screen-table td.up { color: var(--up); }
+.screen-table td.down { color: var(--down); }
+.screen-table tbody tr { cursor: pointer; }
+.screen-table tbody tr:hover, .screen-table tbody tr:focus-visible { background: var(--bg); outline: none; }
+
 /* Guide dialog */
 .guide { width: min(680px, calc(100vw - 32px)); max-height: min(80vh, 760px); padding: 0; display: none;
          flex-direction: column; background: var(--panel); color: var(--text); border: 1px solid var(--border);
@@ -645,7 +680,7 @@ button, input, select { font: inherit; color: inherit; }
   .layout { grid-template-columns: 220px minmax(0, 1fr); grid-template-rows: auto; }
   #watchlist, #chart-panel { height: 560px; }
   #side { grid-column: 1 / -1; min-height: 240px; }
-  .map-view { height: 640px; flex: none; }
+  .map-view, .page-view { height: 640px; flex: none; }
 }
 @media (max-width: 720px) {
   .topbar { flex-wrap: wrap; gap: 10px; padding: 10px 16px; }
@@ -657,7 +692,7 @@ button, input, select { font: inherit; color: inherit; }
   .layout { grid-template-columns: minmax(0, 1fr); padding: 12px 16px; }
   #watchlist { height: auto; max-height: 280px; }
   #chart-panel { height: 480px; }
-  .map-view { margin: 12px 16px; height: 520px; }
+  .map-view, .page-view { margin: 12px 16px; height: 520px; }
   .map-status { margin-left: 0; text-align: left; }
   .guide-codes { grid-template-columns: 1fr; gap: 0; }
   .guide-codes dd { margin-bottom: 6px; color: var(--muted); }
