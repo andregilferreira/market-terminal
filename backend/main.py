@@ -197,6 +197,12 @@ def earnings(symbol: str) -> dict:
     return company.get_earnings(symbol)
 
 
+@app.get("/api/profile/{symbol}")
+def profile(symbol: str) -> dict:
+    """Company snapshot: sector, industry, description and key ratios. Stocks only (others 404)."""
+    return company.get_profile(symbol)
+
+
 @app.get("/api/analysts/{symbol}")
 def analysts(symbol: str) -> dict:
     return company.get_analysts(symbol)

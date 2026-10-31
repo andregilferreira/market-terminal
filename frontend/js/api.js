@@ -31,6 +31,7 @@ var Api = (function () {
     filings: (symbol) => get("/api/filings/" + enc(symbol)),
     insiders: (symbol) => get("/api/insiders/" + enc(symbol)),
     earnings: (symbol) => get("/api/earnings/" + enc(symbol)),
+    profile: (symbol) => get("/api/profile/" + enc(symbol)),
     analysts: (symbol) => get("/api/analysts/" + enc(symbol)),
     holders: (symbol) => get("/api/holders/" + enc(symbol)),
     options: (symbol, expiry) => get("/api/options/" + enc(symbol) + (expiry ? "?expiry=" + enc(expiry) : "")),

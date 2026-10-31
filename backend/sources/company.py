@@ -187,3 +187,41 @@ def get_holders(symbol: str) -> dict:
         return _finish(symbol, result, bool(found), errors)
 
     return _remember(f"holders:{symbol}", fetch, lambda r: r["summary"] and r["institutions"])
+
+
+# Company snapshot: Yahoo info key -> our name. Ratios Yahoo sends as fractions are turned into percent.
+PROFILE_RATIOS = {"marketCap": "market_cap", "enterpriseValue": "enterprise_value", "trailingPE": "pe",
+                  "forwardPE": "forward_pe", "trailingPegRatio": "peg", "priceToBook": "pb",
+                  "priceToSalesTrailing12Months": "ps", "enterpriseToEbitda": "ev_ebitda", "beta": "beta",
+                  "dividendYield": "div_yield", "fiftyTwoWeekLow": "low_52w", "fiftyTwoWeekHigh": "high_52w",
+                  "sharesOutstanding": "shares", "totalCash": "cash", "totalDebt": "debt",
+                  "freeCashflow": "free_cash_flow", "totalRevenue": "revenue", "debtToEquity": "debt_to_equity",
+                  "currentPrice": "price"}
+PROFILE_PERCENTS = {"profitMargins": "profit_margin", "operatingMargins": "operating_margin",
+                    "grossMargins": "gross_margin", "returnOnEquity": "roe", "returnOnAssets": "roa",
+                    "revenueGrowth": "revenue_growth", "earningsGrowth": "earnings_growth",
+                    "payoutRatio": "payout_ratio", "heldPercentInsiders": "insiders_pct",
+                    "heldPercentInstitutions": "institutions_pct"}
+
+
+def get_profile(symbol: str) -> dict:
+    """Who the company is and its key ratios, from Yahoo's info: {symbol, name, sector, ..., ratios: {...}}."""
+    symbol = symbol.strip().upper()
+
+    def fetch():
+        errors = []
+        info = _read(errors, yf.Ticker(symbol).get_info, {})
+        ratios = {ours: _num(info.get(theirs)) for theirs, ours in PROFILE_RATIOS.items()}
+        ratios.update({ours: v * 100 if (v := _num(info.get(theirs))) is not None else None
+                       for theirs, ours in PROFILE_PERCENTS.items()})
+        result = {"symbol": symbol, "name": info.get("longName") or info.get("shortName"),
+                  "currency": info.get("currency"), "financial_currency": info.get("financialCurrency"),
+                  "sector": info.get("sector"), "industry": info.get("industry"),
+                  "country": info.get("country"), "city": info.get("city"),
+                  "employees": int(n) if (n := _num(info.get("fullTimeEmployees"))) else None,
+                  "website": info.get("website"), "summary": info.get("longBusinessSummary"),
+                  "quote_type": info.get("quoteType"), "ratios": ratios}
+        found = info.get("quoteType") == "EQUITY" and (result["sector"] or result["summary"])
+        return _finish(symbol, result, bool(found), errors)
+
+    return _remember(f"profile:{symbol}", fetch, lambda r: r["ratios"]["market_cap"] is not None)

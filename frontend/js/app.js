@@ -247,6 +247,7 @@
     INS: { label: "Insider trades", symbol: true, run: (s) => openCompany("ownership", s, "insiders") },
     HDS: { label: "Big investors", symbol: true, run: (s) => openCompany("ownership", s, "holders") },
     OMON: { label: "Options chain", symbol: true, run: (s) => openCompany("options", s) },
+    DES: { label: "Company overview", symbol: true, run: (s) => openCompany("overview", s) },
     CAL: { label: "Economic calendar", run: () => showTab("calendar") },
     ECO: { label: "Macro", run: () => showTab("macro") },
     PORT: { label: "Portfolio", run: () => setLeftView("portfolio") },
@@ -1952,15 +1953,124 @@
     scrollToPending();
   }
 
-  // ---- Company tab: Financials · Earnings · Ownership · Options ----
-  const COMPANY_VIEWS = [["financials", "Financials"], ["earnings", "Earnings"], ["ownership", "Ownership"],
-                         ["options", "Options"]];
-  const COMPANY_RENDER = { financials: renderFinancials, earnings: renderEarnings, ownership: renderOwnership,
-                           options: renderOptions };
+  // ---- Company overview: who the company is, key ratios, a year of price, analysts and next earnings ----
+  const fmtRatio = (v, digits = 1) => (v === null || v === undefined ? "–" : v.toFixed(digits));
+  const fmtPctR = (v) => (v === null || v === undefined ? "–" : v.toFixed(1) + "%");
+  const RATIO_GROUPS = [
+    ["Valuation", [["Market cap", (r, c) => fmtMoney(r.market_cap, c, true)], ["P/E", (r) => fmtRatio(r.pe)],
+                   ["Forward P/E", (r) => fmtRatio(r.forward_pe)], ["PEG", (r) => fmtRatio(r.peg, 2)],
+                   ["Price/book", (r) => fmtRatio(r.pb)], ["Price/sales", (r) => fmtRatio(r.ps)],
+                   ["EV/EBITDA", (r) => fmtRatio(r.ev_ebitda)]]],
+    ["Profitability", [["Gross margin", (r) => fmtPctR(r.gross_margin)], ["Operating margin", (r) => fmtPctR(r.operating_margin)],
+                       ["Profit margin", (r) => fmtPctR(r.profit_margin)], ["Return on equity", (r) => fmtPctR(r.roe)],
+                       ["Revenue growth", (r) => fmtPctR(r.revenue_growth)], ["Earnings growth", (r) => fmtPctR(r.earnings_growth)]]],
+    ["Balance sheet & risk", [["Cash", (r, c) => fmtMoney(r.cash, c, true)], ["Debt", (r, c) => fmtMoney(r.debt, c, true)],
+                              ["Debt/equity", (r) => fmtRatio(r.debt_to_equity, 0) + (r.debt_to_equity === null ? "" : "%")],
+                              ["Free cash flow (levered)", (r, c) => fmtMoney(r.free_cash_flow, c, true)], ["Beta", (r) => fmtRatio(r.beta, 2)],
+                              ["Dividend yield", (r) => fmtPctR(r.div_yield)], ["Held by insiders", (r) => fmtPctR(r.insiders_pct)]]],
+  ];
+
+  function profileHead(p) {
+    const box = el("div", "ov-head");
+    const facts = [p.sector, p.industry, [p.city, p.country].filter(Boolean).join(", "),
+                   p.employees ? p.employees.toLocaleString("en-US") + " employees" : ""].filter(Boolean).join(" · ");
+    box.append(el("div", "ov-name", p.name || p.symbol), el("div", "muted ov-facts", facts));
+    if (p.website) box.append(link(p.website, "ov-site", p.website.replace(/^https?:\/\/(www\.)?/, "")));
+    if (p.summary) {
+      const text = el("p", "ov-summary clamp", p.summary);
+      const more = el("button", "chip", "More");
+      more.type = "button";
+      more.addEventListener("click", () => {
+        text.classList.toggle("clamp");
+        more.textContent = text.classList.contains("clamp") ? "More" : "Less";
+      });
+      box.append(text, more);
+    }
+    return box;
+  }
+
+  function priceTile(bars, currency) {
+    const tile = el("article", "macro-tile");
+    const points = bars.map((b) => ({ date: b.time, value: b.close }));
+    const last = points[points.length - 1];
+    const first = points[0];
+    const change = (last.value - first.value) / first.value * 100;
+    const value = el("div", "macro-value num", fmtMoney(last.value, currency));
+    const sub = el("div", "macro-sub num " + dirClass(change), "1 year " + signedNum(change, 1) + "%");
+    const spark = el("div", "spark");
+    tile.append(el("div", "macro-title", "Price, last 12 months"), value, sub, spark);
+    Sparkline.render(spark, points, (p) => {
+      value.textContent = fmtMoney(p ? p.value : last.value, currency);
+      sub.textContent = p ? fmtDay(p.date) : "1 year " + signedNum(change, 1) + "%";
+    });
+    const range = el("div", "spark-range");
+    range.append(el("span", "", fmtDay(first.date)), el("span", "", fmtDay(last.date)));
+    tile.append(range);
+    return tile;
+  }
+
+  function ratioTable(r, currency) {
+    const wrap = el("div", "ov-ratios");
+    RATIO_GROUPS.forEach(([title, rows]) => {
+      const dl = el("dl", "ov-ratio-group");
+      dl.append(el("dt", "ov-ratio-title", title));
+      rows.forEach(([label, fmt]) => {
+        const row = el("div", "ov-ratio");
+        row.append(el("dt", "", label), el("dd", "num", fmt(r, currency)));
+        dl.append(row);
+      });
+      wrap.append(dl);
+    });
+    return wrap;
+  }
+
+  async function renderOverview(body, seq, bar) {
+    const symbol = state.symbol;
+    body.replaceChildren(bar, el("p", "muted", "Loading…"));
+    const [prof, hist, anr, ern] = await Promise.allSettled([Api.profile(symbol), Api.history(symbol, "1Y"),
+                                                             Api.analysts(symbol), Api.earnings(symbol)]);
+    if (stale(seq)) return;
+    if (prof.status === "rejected") {
+      body.lastChild.textContent = prof.reason.status === 404
+        ? "The overview covers company stocks, and " + symbol + " isn't one."
+        : "Company overview unavailable right now.";
+      return;
+    }
+    const p = prof.value;
+    const currency = p.currency;
+    body.replaceChildren(bar, profileHead(p));
+    const grid = el("div", "macro-grid");
+    if (hist.status === "fulfilled" && hist.value.length > 1) grid.append(priceTile(hist.value, currency));
+    const e = ern.status === "fulfilled" ? ern.value : null;
+    const next = e && e.next && e.next.date >= new Date().toLocaleDateString("en-CA") ? e.next : null;
+    if (next) grid.append(nextEarningsTile(next, e.currency));
+    if (grid.childElementCount) body.append(grid);
+
+    body.append(section("ratios", "Key figures"), ratioTable(p.ratios, p.financial_currency || currency));
+
+    const a = anr.status === "fulfilled" ? anr.value : null;
+    if (a && ((a.targets && a.targets.mean !== null) || a.counts)) {
+      body.append(section("targets", "What analysts say"));
+      if (a.counts) {
+        const consensus = a.consensus ? "Consensus " + a.consensus.replace("_", " ") : "";
+        if (consensus) body.append(el("div", "trade-summary", consensus + (a.analysts ? " · " + a.analysts + " analysts" : "")));
+        body.append(ratingBars(a.counts, a.prior_counts));
+      }
+      if (a.targets && a.targets.mean !== null) body.append(targetRange(a.targets, a.currency));
+    }
+    body.append(el("p", "source-note", "Yahoo Finance, delayed. Margins and growth are for the last 12 months; " +
+                                       "the Earnings, Ownership and Financials views have the detail."));
+  }
+
+  // ---- Company tab: Overview · Financials · Earnings · Ownership · Options ----
+  const COMPANY_VIEWS = [["overview", "Overview"], ["financials", "Financials"], ["earnings", "Earnings"],
+                         ["ownership", "Ownership"], ["options", "Options"]];
+  const COMPANY_RENDER = { overview: renderOverview, financials: renderFinancials, earnings: renderEarnings,
+                           ownership: renderOwnership, options: renderOptions };
 
   function renderCompany(body, seq) {
-    let view = load("company.view", "financials");
-    if (!COMPANY_VIEWS.some(([key]) => key === view)) view = "financials";
+    let view = load("company.view", "overview");
+    if (!COMPANY_VIEWS.some(([key]) => key === view)) view = "overview";
     const bar = el("div", "tab-toolbar");
     bar.append(segmented(COMPANY_VIEWS, view, (v) => {
       save("company.view", v);

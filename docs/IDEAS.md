@@ -69,7 +69,9 @@ Features that need no paid key. They're built one at a time in the suggested ord
     rating and a 52-week range bar under each row, from `/api/metrics` (the screener snapshot, US stocks only).
 16. **(done)** **Market dashboard** (`DASH`, Koyfin): indices, rates and VIX, US sector funds, currencies,
     commodities and crypto on one screen; one batched `yf.download` of a month of daily closes, cached 5 min.
-17. **Company snapshot** (Koyfin): upgraded Company tab header with ratios, analyst targets and a mini chart.
+17. **(done)** **Company snapshot** (Koyfin): an Overview view, first in the Company tab (also `DES`, Bloomberg's
+    code): profile and description, a 1-year price line, next earnings, ~20 key figures from Yahoo's info
+    (`/api/profile`) and the analyst consensus and target range.
 18. **Portfolio analytics** (Fincept): Sharpe, volatility, drawdown, VaR, beta vs SPY, sector allocation.
 19. **Crypto, FX and portfolio base currency** (Fincept): `FX` / `CRYPTO` views and FX conversion in PORT.
 20. **DCF valuation** (Fincept): editable DCF from EDGAR free cash flow, with a sensitivity table.

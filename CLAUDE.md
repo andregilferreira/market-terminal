@@ -17,7 +17,7 @@ green, red and purple are off limits. Watchlists: `bba.watchlists` = {active, li
 `saveWatchlists()`); the Columns picker shows `/api/metrics` figures (screener snapshot) under each row. Price alerts (`bba.alerts`) are checked in `checkAlerts()` after each
 quote refresh; alert symbols join the batched quote request, and the refresh timer keeps running in a hidden tab
 only while alerts are waiting. Notification permission is requested on the click that creates an alert. Portfolio values stay in each
-symbol's own currency (no FX conversion). Ownership loads holders and insider trades separately, so non-SEC stocks (e.g. SAP.DE) still show
+symbol's own currency (no FX conversion). The Company tab opens on Overview (`renderOverview`, `/api/profile` from Yahoo info; `DES`). Ownership loads holders and insider trades separately, so non-SEC stocks (e.g. SAP.DE) still show
 holders. `scrollToPending()` lets commands such as `DVD`, `ANR` and `HDS` jump to a section once it has rendered.
 Full-screen pages replace the markets layout while open: `PAGES` + `setPage(name)` in `app.js` (commands with
 `page: true` keep it; picking a ticker or another command goes back to markets). Pages: the live map (`map.js`,

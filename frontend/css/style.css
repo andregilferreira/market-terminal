@@ -422,6 +422,9 @@ button, input, select { font: inherit; color: inherit; }
   cursor: pointer;
 }
 .segmented button.active { color: var(--text); background: var(--panel); border-color: var(--border); }
+/* The Company tab has five views: let them wrap instead of pushing the side panel sideways. */
+.tab-toolbar .segmented { flex-wrap: wrap; max-width: 100%; }
+.tab-toolbar .segmented button { padding: 3px 8px; }
 
 /* News */
 .news { margin: 0; padding: 0; list-style: none; }
@@ -629,6 +632,21 @@ button, input, select { font: inherit; color: inherit; }
 /* Full-screen pages other than the map (screener, dashboard...) */
 .page-view { flex: 1; margin: 12px; min-height: 520px; padding: 14px 16px; overflow: auto; }
 .page-view h2 { margin: 0; font-size: 16px; font-weight: 600; }
+
+/* Company overview */
+.ov-head { padding-top: 10px; }
+.ov-name { font-size: 16px; font-weight: 600; }
+.ov-facts { font-size: 12px; margin-top: 2px; }
+.tab-body .ov-site { display: inline-block; margin-top: 2px; color: var(--accent); font-size: 12px; }
+.ov-summary { margin: 8px 0 4px; font-size: 13px; line-height: 1.5; }
+.ov-summary.clamp { display: -webkit-box; -webkit-line-clamp: 4; line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.ov-ratios { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 4px 18px; margin: 0; }
+.ov-ratio-group { margin: 0; }
+.ov-ratio-title { margin: 6px 0 2px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+.ov-ratio { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--border);
+            font-size: 12px; }
+.ov-ratio dd { margin: 0; }
+.ov-ratio dt { font-weight: 400; }
 
 /* Market dashboard */
 .dash-group { margin-top: 14px; }
