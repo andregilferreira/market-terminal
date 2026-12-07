@@ -22,7 +22,7 @@ RSS_FEEDS = {
     "Federal Reserve": "https://www.federalreserve.gov/feeds/press_all.xml",
     "ECB": "https://www.ecb.europa.eu/rss/press.html",
 }
-HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; BloombergAlike/0.1)"}
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; MarketTerminal/0.1)"}
 SUMMARY_CHARS = 280
 
 

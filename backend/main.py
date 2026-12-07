@@ -30,7 +30,7 @@ from backend.sources import (
 
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 
-app = FastAPI(title="Bloomberg Alike")
+app = FastAPI(title="Market Terminal")
 Limit = lambda default: Query(default, ge=1)
 
 

@@ -14,7 +14,7 @@ def test_health():
 def test_serves_frontend():
     res = client.get("/")
     assert res.status_code == 200
-    assert "Bloomberg Alike" in res.text
+    assert "Market Terminal" in res.text
 
 
 def test_unknown_host_is_refused():

@@ -6,3 +6,8 @@ __pycache__/
 .pytest_cache/
 cache.sqlite3
 cache.sqlite3-journal
+
+# internal working notes (kept locally, not published)
+CLAUDE.md
+docs/PLAN.md
+docs/IDEAS.md

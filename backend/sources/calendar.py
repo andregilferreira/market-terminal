@@ -10,7 +10,7 @@ import httpx
 from backend import cache
 
 FF_FEED_URL = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
-HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; BloombergAlike/0.1)"}
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; MarketTerminal/0.1)"}
 IMPACTS = ["High", "Medium", "Low", "Holiday"]
 
 
