@@ -40,7 +40,9 @@ python -m pytest
 Every data source is tested against mocked HTTP responses.
 
 ## What I learned
-<!-- 2–3 sentences in your own words: e.g. caching to respect rate limits, working with SEC XBRL data, designing a dense UI that stays readable. -->
+- **Free data needs defensive engineering.** Free APIs have rate limits and change without warning, so every source goes through a shared cache, and the tests run against mocked responses instead of the live services.
+- **Real-world financial data is messy.** Working with SEC filings showed me that the same line item can have different names across companies and years, so turning filings into clean fundamentals is mostly mapping and checking.
+- **Dense screens need strict design rules.** Fitting charts, tables and a map on one screen while keeping it readable, and copying the terminal-style command bar (`AAPL FA`), taught me a lot about keyboard-first interfaces.
 
 ---
 *Personal project for learning; not financial advice. Not affiliated with any data provider.*
