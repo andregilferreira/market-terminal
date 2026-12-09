@@ -17,6 +17,9 @@
 - **Command bar** in terminal style: `AAPL FA` for fundamentals, `AAPL N` for news, `?` for all codes.
 - **Price alerts** as browser notifications.
 
+![Command bar: MSFT, MSFT FA, MSFT N](docs/screenshots/command-bar.gif)
+*The command bar: `MSFT` opens the chart, `MSFT FA` the financials, `MSFT N` the news.*
+
 ![Live map: ships, trains and flights around the Gulf of Finland](docs/screenshots/map.jpg)
 *The live map around the Gulf of Finland: ships (orange), trains (white) and flights (blue), all from free feeds.*
 
