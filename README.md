@@ -15,6 +15,9 @@
 - **Command bar** in terminal style: `AAPL FA` for fundamentals, `AAPL N` for news, `?` for all codes.
 - **Price alerts** as browser notifications.
 
+![Live map: ships, trains and flights around the Gulf of Finland](docs/screenshots/map.jpg)
+*The live map around the Gulf of Finland: ships (orange), trains (white) and flights (blue), all from free feeds.*
+
 ## Tech
 Python · FastAPI · SQLite cache · vanilla JavaScript (no build step) · TradingView Lightweight Charts · Leaflet · pytest
 Data: Yahoo Finance (yfinance), SEC EDGAR, US Treasury, FRED, Forex Factory calendar feed, aisstream.io
