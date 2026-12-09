@@ -1,5 +1,7 @@
 # Market Terminal
 
+[![Tests](https://github.com/andregilferreira/market-terminal/actions/workflows/tests.yml/badge.svg)](https://github.com/andregilferreira/market-terminal/actions/workflows/tests.yml)
+
 **A personal market terminal built entirely on free, public data.** Quotes and charts, company fundamentals, options, macro data, a stock screener, portfolio analytics, and a live map of ships, flights and trains, all in one keyboard-driven web app.
 
 ![Market Terminal](docs/screenshots/main.png)
